@@ -397,11 +397,13 @@ async function flushCloud() {
 
 async function retryCloud() {
   if (cloud.busy) return;
+  const interruptedRead=cloud.readInterrupted;
   cloud.error = "";
   try {
     await flushCloud();
+    if(interruptedRead)await refreshCloud();
     render();
-    toast("Đã đồng bộ các thay đổi lên Firebase.");
+    toast("Đã lưu các thay đổi lên hệ thống.");
   } catch (error) {
     appAlert(error.message);
   }
@@ -518,16 +520,14 @@ function updateStorageNotice() {
   $('offlineNotice').setAttribute('aria-busy',String(!!loading));
   $('offlineNotice').title=label;
   $('offlineNotice').textContent=synced?'✓':loading?'':'!';
+  const saveState=cloud.worker?'Đang lưu dữ liệu…':cloud.error?(cloud.pending.size?'Chưa lưu lên hệ thống':'Kết nối đang gián đoạn'):cloud.pending.size?'Chưa lưu — đang chờ đồng bộ':'Có bản chờ thuộc phân công cũ';
   $("syncActions").innerHTML =
     cloud.ready &&
     (cloud.error ||
       cloud.pending.size ||
       Object.keys(cloud.unassignedDrafts).length)
-      ? btn("Xuất JSON giữ bản đang sửa", "jsonBackup()") +
-        btn("Xuất bản lưu chờ đồng bộ", "exportPendingDrafts()") +
-        btn("Thử đồng bộ lại", "retryCloud()") +
-        btn("Tải dữ liệu máy chủ", "refreshCloud()")
-      : "";
+      ? `<div class="save-feedback ${cloud.error?'save-feedback-error':''}" role="status"><strong>${saveState}</strong><span>Bản đang sửa được giữ trên thiết bị này.</span>${!cloud.worker?btn("Thử lưu lại", "retryCloud()")+btn("Tải bản dự phòng", "exportPendingDrafts()"):''}</div>`
+      : cloud.ready&&cloud.lastSync?'<span class="save-feedback-saved" role="status">✓ Đã lưu</span>':"";
 }
 
 async function enableFirebase() {

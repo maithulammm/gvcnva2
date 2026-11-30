@@ -64,6 +64,16 @@ export function createApiHandler({getDatabase,getMigrationSource,getMigrationTar
       const authStarted=Date.now();let identity;
       try{identity=await verifyIdentity(token);}finally{authMs=Date.now()-authStarted;operationStarted=Date.now();}
       requireValue(rawBodyLength<=MAX_BODY_BYTES,'Dữ liệu gửi lên vượt giới hạn 5 MB.',413);
+      // Áp dụng sau xác thực: cùng tài khoản chia sẻ hạn mức dù đổi token/lớp/đường dẫn.
+      // Không dùng IP vì nhiều giáo viên có thể chung mạng trường; không giới hạn đọc.
+      if(['POST','PUT','PATCH','DELETE'].includes(method)&&env.GVCN_WRITE_LIMITER){
+        const key=createHash('sha256').update(String(identity.oid||identity.email).toLowerCase()).digest('hex');
+        const {success}=await env.GVCN_WRITE_LIMITER.limit({key});
+        if(!success){
+          headers['Retry-After']='60';
+          return respond(429,{error:'Thao tác quá nhanh. Bản đang sửa vẫn được giữ trên thiết bị. Vui lòng chờ khoảng 1 phút rồi thử lưu lại.',code:'WRITE_RATE_LIMIT'});
+        }
+      }
       if(cutover&&!['GET','HEAD'].includes(method)&&!['/supabase/cutover','/maintenance'].includes(route))
         leave=await cutover.enter(env.GVCN_DATA_SOURCE||'firebase');
       getService();

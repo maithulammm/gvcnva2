@@ -2,6 +2,15 @@
 
 // Review and import/export pages.
 
+/** Chỉ dẫn mở đúng mẫu; cảnh báo theo phát sinh không bị biến thành yêu cầu tạo dữ liệu. */
+function reportFixPage(key){return {K1:'m01',K2:'m02',K3:'m02',K4:'m03',K5:'m04',K6:'m05',K7:'m01',K9:'m03'}[key]||'check';}
+function renderReportTasks(c,m,v){
+  const tasks=[...v.errors.map(x=>({...x,severity:'Cần sửa'})),...v.warnings.map(x=>({...x,severity:'Nên rà soát'}))];
+  if(!v.hasData)tasks.unshift({key:'K7',severity:'Chưa có dữ liệu',message:'Tháng này chưa có dữ liệu để gửi báo cáo. Mở Mẫu 01 để bắt đầu.'});
+  if(supportReviewState(m)==='pending')tasks.push({key:'K5',severity:'Chưa rà soát',message:'Mẫu 04 chưa xác nhận có hoặc không phát sinh hỗ trợ trong tháng.'});
+  const waiting=cloud.pending.size||cloud.worker||cloud.error;
+  return `<section class="card report-tasks"><h2>Trước khi gửi báo cáo</h2><p class="help">${waiting?'Cần lưu thành công dữ liệu đang sửa trước khi gửi.':'Dữ liệu đang xem đã sẵn sàng để rà soát.'}</p>${tasks.map(x=>`<div class="report-task"><div><span class="pill">${esc(x.severity)}</span><p>${esc(x.message)}</p></div>${btn('Mở Mẫu '+reportFixPage(x.key).slice(1).padStart(2,'0'),`navTo('${reportFixPage(x.key)}')`,'small')}</div>`).join('')||'<p>Không có lỗi hoặc cảnh báo cần bổ sung.</p>'}${supportReviewState(m)==='none'?'<p class="help">Mẫu 04: Đã xác nhận không phát sinh hỗ trợ trong tháng.</p>':''}</section>`;
+}
 function renderCheck() {
   let scope = scopedClasses();
   if ((hasAppRole("bgh") || hasAppRole("lead")) && ui.page === "check") {
@@ -40,7 +49,7 @@ function renderCheck() {
     K9: "M03 thống kê các kết nối thực tế",
   };
   const applicable=Object.keys(names).filter(key=>['OK','LỖI','CHÚ Ý'].includes(v.codes[key]));
-  return `<div class="section-head"><h2>Chốt kiểm tra · lớp ${c.id}</h2>${statusTag(stageName(state))}</div>${kpis(
+  return `<div class="section-head"><h2>Chốt kiểm tra · lớp ${c.id}</h2>${statusTag(stageName(state))}</div>${renderReportTasks(c,m,v)}${kpis(
     [
       [
         "Dữ liệu hợp lệ",
@@ -79,7 +88,7 @@ function renderExport() {
     <section class="card"><h2>Sao lưu dữ liệu</h2><p class="help">JSON lưu dữ liệu trong phạm vi được phân công, gồm cả bản đang sửa chưa đồng bộ. Giữ bản sao trước khi khôi phục hoặc tải lại dữ liệu máy chủ.</p>
     <div class="stack marg-top">${btn("⇩ Xuất bản sao lưu JSON", "jsonBackup()")}
     ${!cloud.ready && (hasAppRole("admin") || hasAppRole("gvcn")) ? btn("⇧ Nhập / ghép bản sao JSON", "$('backupInput').click()") : ""}
-    ${hasAppRole("admin") ? btn("Mở trang dữ liệu Firebase", "navTo('database')") : ""}
+    ${hasAppRole("admin") ? btn("Mở dữ liệu & kết nối", "navTo('database')") : ""}
     ${hasAppRole("admin") && !cloud.ready ? btn("Nạp dữ liệu minh họa 6A1", "demoData()", "warn") : ""}</div></section></div>
     `;
 }

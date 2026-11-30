@@ -29,6 +29,35 @@ test('M02 paper photo permits empty content without fabricating goals; no photo 
   assert(f.alerts.some(text=>/mục tiêu 1/.test(text)));
 });
 
+test('double submit during M02 photo processing creates only one meeting',async()=>{
+  const f=frontend();await f.login();
+  f.run(`cls().students=[{id:'S1',name:'Student'}];openModal('m02');
+    uploadConnectionEvidence=()=>new Promise(resolve=>globalThis.finishEvidence=()=>resolve([{provider:'school',id:'a'.repeat(64),size:10,mimeType:'image/jpeg'}]));`);
+  f.ctx.input={studentId:'S1',actualDateTime:'2026-11-26T09:55',actualLocation:'Phòng 6A1'};
+  const first=f.run('submitForm({preventDefault(){},currentTarget:input})');
+  const second=f.run('submitForm({preventDefault(){},currentTarget:input})');
+  assert.equal(first,second);f.run('finishEvidence()');await first;
+  assert.equal(f.run('mdata().meetings.length'),1);
+});
+
+test('report checklist distinguishes unreviewed support and opens the relevant form',async()=>{
+  const f=frontend();await f.login();
+  assert(f.run(`renderReportTasks(cls(),mdata(),{errors:[{key:'K3',message:'Missing goal'}],warnings:[],hasData:true}).includes("navTo('m02')")`));
+  assert(f.run(`renderReportTasks(cls(),mdata(),{errors:[],warnings:[],hasData:true}).includes('Chưa rà soát')`));
+  f.run(`mdata().notes.supportReview='none'`);
+  const html=f.run(`renderReportTasks(cls(),mdata(),{errors:[],warnings:[],hasData:true})`);
+  assert(!html.includes('Chưa rà soát'));assert(html.includes('không phát sinh hỗ trợ'));
+});
+
+test('schedule issue flags distinguish holiday slots and recorded versus overdue visits',async()=>{
+  const f=frontend();await f.login();
+  f.run(`appData.calendar={excludedDates:[],excludedSessions:[{date:'2026-11-10',session:'morning'}],revision:1};`);
+  assert(f.run(`scheduleIssueFlags([{id:'A',date:'2026-11-10',session:'morning'}],{meetings:[]}).holiday`));
+  assert(!f.run(`scheduleIssueFlags([{id:'A',date:'2026-11-10',session:'afternoon'}],{meetings:[]}).holiday`));
+  assert(f.run(`scheduleIssueFlags([{id:'A',date:'2020-11-10',session:'morning'}],{meetings:[]}).overdue`));
+  assert(!f.run(`scheduleIssueFlags([{id:'A',date:'2020-11-10',session:'morning'}],{meetings:[{appointmentId:'A'}]}).overdue`));
+});
+
 test('M02 failed photo upload keeps form and original report unchanged',async()=>{
   const f=frontend();await f.login();
   f.run(`cls().students=[{id:'S1',name:'Student'}];openModal('m02');
@@ -49,6 +78,20 @@ test('priority pupils receive three appointments before ordinary second-round al
   assert.equal(f.run("studentAppointments(prioritized,ui.month,'S0').length"),3);
   assert.equal(f.run("prioritized.students.every(s=>studentAppointments(prioritized,ui.month,s.id).length>=1)"),true);
   assert.equal(f.run("studentAppointments(prioritized,ui.month,'S0')[0].id"),'P');
+});
+
+test('priority automatic visits spread across the month with a seven-day gap and preserve future appointments',async()=>{
+  const f=frontend();await f.login();
+  f.run(`cls().students=Array.from({length:23},(_,i)=>({id:'S'+i,name:'Student '+i}));
+    mdata().schedule.S0={priority:true};globalThis.result=buildAutomaticSchedule().classData;`);
+  const dates=JSON.parse(f.run(`JSON.stringify(studentAppointments(result,ui.month,'S0').map(a=>a.date).sort())`));
+  assert.equal(dates.length,3);
+  for(let i=1;i<dates.length;i++)assert(Date.parse(dates[i])-Date.parse(dates[i-1])>=7*86400000);
+  assert(dates[1]>='2026-11-10');assert(dates[2]>='2026-11-20');
+  f.run(`mdata().schedule.S0=appointmentRollup({},[{id:'FUTURE',date:'2026-11-20',session:'morning',priority:true,note:'Keep'}]);
+    globalThis.result=buildAutomaticSchedule().classData;`);
+  assert(f.run(`studentAppointments(result,ui.month,'S0').every(a=>a.id==='FUTURE'||Math.abs(Date.parse(a.date)-Date.parse('2026-11-20'))>=7*86400000)`));
+  assert.equal(f.run(`studentAppointments(result,ui.month,'S0').find(a=>a.id==='FUTURE').note`),'Keep');
 });
 
 test('unplanned actual meetings sync once into M01 and retain linkage on edits',async()=>{
@@ -509,6 +552,15 @@ test('automatic schedules exclude only the selected session and keep the other s
   assert(!f.run(`slots.some(a=>a.date==='2026-11-03'&&a.session==='afternoon')`));
   assert(!f.run(`slots.some(a=>a.date==='2026-11-04')`));
   assert.equal(f.run('mdata().meetings.length'),0);
+});
+
+test('old holiday appointments remain unchanged and display a warning only for blocked slots',async()=>{
+  const f=frontend();await f.login();
+  f.run(`appData.calendar={excludedDates:['2026-12-24'],excludedSessions:[{date:'2026-12-10',session:'morning'}],revision:1};`);
+  assert(f.run(`scheduleTimeTags({date:'2026-12-10',session:'morning'}).includes('Trùng lịch nghỉ')`));
+  assert(!f.run(`scheduleTimeTags({date:'2026-12-10',session:'afternoon'}).includes('Trùng lịch nghỉ')`));
+  assert(f.run(`scheduleTimeTags({date:'2026-12-24',session:'afternoon'},true).includes('Trùng lịch nghỉ')`));
+  assert(f.run(`scheduleTimeTags({date:'2026-12-10',session:'other',startTime:'10:00',endTime:'10:20'}).includes('Trùng lịch nghỉ')`));
 });
 
 test('Admin can toggle from whole-day holiday to afternoon-only, clear it, and save a morning holiday',async()=>{

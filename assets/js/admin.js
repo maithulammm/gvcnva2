@@ -3,9 +3,10 @@
 /** Chỉ Admin thấy trạng thái và thao tác liên kết kho ảnh tập trung. */
 function renderStorageSettings(){
   const status=ui.storageStatus;
-  return `<section class="card"><h2>Kho ảnh minh chứng</h2><p id="storageStatusText" class="help">${status?esc(status.connected?'Đã kết nối · '+status.ownerEmail:status.configured?'Chưa kết nối tài khoản chủ kho ảnh.':'Máy chủ chưa có đủ cấu hình kho ảnh.'):'Đang kiểm tra kết nối…'}</p>
-    <div class="actions"><button type="button" class="btn primary" id="connectStorageButton" onclick="connectSchoolStorage()" ${!cloud.ready||status?.canConnect===false?'disabled':''}>${status?.connected?'Kết nối lại OneDrive':'Kết nối OneDrive của tôi'}</button>${btn('Kiểm tra kết nối','loadStorageStatus()')}</div>
-    <p class="help">Chỉ chủ kho ảnh thực hiện bước này. Giáo viên dùng ảnh ngay trong biểu mẫu, không cần cấp quyền lưu trữ.</p></section>`;
+  return `<section class="data-panel"><div class="data-panel-heading"><span class="data-icon data-icon-photo" aria-hidden="true"></span><div><span class="data-eyebrow">ẢNH MINH CHỨNG</span><h3>OneDrive công vụ</h3></div><span id="storageStatusBadge" class="data-badge ${status?.connected?'is-ready':''}">${status?.connected?'Đã kết nối':'Chưa xác nhận'}</span></div>
+    <p id="storageStatusText" class="data-description">${status?esc(status.connected?'Chủ kho: '+status.ownerEmail:status.configured?'Chưa kết nối tài khoản chủ kho ảnh.':'Máy chủ chưa có đủ cấu hình kho ảnh.'):'Đang kiểm tra kết nối…'}</p>
+    <p class="data-note">Ảnh của các lớp được lưu trong kho chung; GVCN sử dụng ngay trong biểu mẫu.</p>
+    <div class="data-panel-actions"><button type="button" class="btn" id="connectStorageButton" onclick="connectSchoolStorage()" ${!cloud.ready||status?.canConnect===false?'disabled':''}>${status?.connected?'Kết nối lại OneDrive':'Kết nối OneDrive của tôi'}</button>${btn('Kiểm tra kết nối','loadStorageStatus()')}</div></section>`;
 }
 async function loadStorageStatus(){
   if(!canEditSetup()||!cloud.ready||ui.storageStatusLoading)return;
@@ -16,6 +17,7 @@ async function loadStorageStatus(){
     ui.storageStatus=status;
     const text=$('storageStatusText');if(text)text.textContent=status.connected?'Đã kết nối · '+status.ownerEmail:status.configured?'Chưa kết nối tài khoản chủ kho ảnh.':'Máy chủ chưa có đủ Client ID / Client Secret cho kho ảnh.';
     const button=$('connectStorageButton');if(button){button.disabled=!status.configured||!status.canConnect;button.textContent=status.connected?'Kết nối lại OneDrive':'Kết nối OneDrive của tôi';}
+    const badge=$('storageStatusBadge');if(badge){badge.textContent=status.connected?'Đã kết nối':'Chưa kết nối';badge.className='data-badge'+(status.connected?' is-ready':' is-warning');}
   }catch(error){const text=$('storageStatusText');if(text)text.textContent=error.message;}
   finally{if(epoch===cloud.epoch)ui.storageStatusLoading=false;}
 }
@@ -166,32 +168,57 @@ async function importDirectoryFile(e) {
   }
 }
 
+function renderDatabaseSource(){
+  const state=ui.databaseStatus,source=state?.source,ready=state?.connected&&!state?.error;
+  return `<div class="data-panel-heading"><span class="data-icon data-icon-database" aria-hidden="true"></span><div><span class="data-eyebrow">NGUỒN LƯU CHÍNH</span><h3>${source==='supabase'?'Supabase':source==='firebase'?'Firebase':'Đang kiểm tra…'}</h3></div><span class="data-badge ${ready?'is-ready':state?.error?'is-warning':''}">${ready?'Đang hoạt động':state?.error?'Cần kiểm tra':'Chưa xác nhận'}</span></div>
+    <p class="data-description">Hồ sơ lớp, học sinh và dữ liệu của 5 biểu mẫu GVCN.</p>
+    <div class="data-source-message">${source==='supabase'?'Đã chuyển nguồn thành công. Dữ liệu mới được lưu trên Supabase.':source==='firebase'?'Dữ liệu hiện được lưu trên Firebase.':'Đang xác nhận nguồn dữ liệu từ máy chủ.'}</div>
+    <div class="data-panel-actions">${btn('Kiểm tra kết nối','checkSupabaseConnection()')}</div><p id="supabaseStatus" class="data-feedback" role="status">${esc(state?.error||state?.message||'')}</p>`;
+}
 function renderDatabase() {
-  if (!hasAppRole("admin")) return "";
-  return `<div class="section-head"><h2>Dữ liệu</h2></div>${renderStorageSettings()}
-    <section class="card"><h2>Thống kê API · 24 giờ</h2>${btn('Tải thống kê','loadApiMetrics()')}<div id="apiMetricsPanel"></div></section>
-    <section class="card"><h2>Supabase</h2><div class="actions">${btn('Kiểm tra kết nối Supabase','checkSupabaseConnection()')}<button type="button" class="btn" id="stageSupabaseButton" onclick="stageSupabaseData()">Sao chép thử & đối chiếu</button></div><div id="supabaseStatus" class="help">Chưa chuyển nguồn lưu chính sang Supabase.</div>
-    <details class="marg-top"><summary>Chuyển nguồn chính thức · QTV</summary>
-    <p class="help">Giữ bảo trì bật. Chốt sẽ khóa cả QTV và tác vụ nền, đợi lượt ghi đang chạy rồi sao chép và đối chiếu lại. Firebase được giữ nguyên. Chỉ kích hoạt sau khi đối chiếu đạt.</p>
-    <label><input type="checkbox" id="cutoverBackupConfirmed"> Tôi đã xuất bản sao lưu đầy đủ từ Firebase và giữ file trên máy.</label>
-    <div class="actions marg-top">${btn('Chốt & đối chiếu lần cuối','finalizeSupabaseData()')}${btn('Kích hoạt Supabase','activateSupabaseData()','primary')}${btn('Kiểm tra nguồn hiện tại','checkCutoverStatus()')}${btn('Hủy khóa chốt','cancelSupabaseCutover()')}</div>
-    <div id="cutoverStatus" class="help" role="status"></div></details></section>
-    <div class="cols2"><section class="card"><h2>Kết nối dữ liệu dùng chung</h2>
-    <p class="help" style="overflow-wrap:anywhere">Database: ${esc(FIREBASE_DATABASE_URL)}</p>
-    ${cloud.error?`<p class="help">${esc(cloud.error)}</p>`:!cloud.ready?'<p class="help">Chưa kết nối dữ liệu dùng chung.</p>':''}
-    <div class="actions">${cloud.ready ? btn("Tải dữ liệu mới", "refreshCloud()") + btn("Thử đồng bộ lại", "retryCloud()") + btn("Xuất bản lưu chờ đồng bộ", "exportPendingDrafts()") + btn("Sao lưu & lịch sử lớp đang chọn", "loadRecovery()") : btn("Bật kết nối Firebase", "enableFirebase()", "primary")}${btn("Xuất JSON sao lưu", "jsonBackup()")}</div><div id="recoveryPanel"></div></section>
-    <section class="card"><h2>Chuyển dữ liệu cũ lên Firebase</h2><p class="help">Bản dữ liệu cục bộ ban đầu được giữ nguyên. Chỉ chuyển vào lớp trống; lớp đã có hồ sơ trên Firebase được bỏ qua. Thông tin và lịch sử cũ được giữ trong bản nhập.</p>
-    <div class="actions">${btn("Xuất dữ liệu cục bộ ban đầu", "exportLegacyData()")}${cloud.ready ? btn("Chuyển dữ liệu cũ lên Firebase", "migrateLegacyData()", "primary") : ""}</div></section></div>`;
+  if (!hasAppRole('admin')) return '';
+  const source=ui.databaseStatus?.source;
+  return `<div class="database-page"><header class="data-page-header"><div><h2>Dữ liệu & kết nối</h2><p>Nguồn lưu, ảnh minh chứng và sao lưu hệ thống.</p></div><button type="button" class="btn primary" id="checkDatabaseButton" onclick="checkDatabaseSystem()">Kiểm tra hệ thống</button></header>
+    <div class="data-grid"><section class="data-panel data-primary" id="databaseSourcePanel">${renderDatabaseSource()}</section>${renderStorageSettings()}
+    <section class="data-panel"><div class="data-panel-heading"><span class="data-icon data-icon-backup" aria-hidden="true"></span><div><span class="data-eyebrow">BẢO VỆ DỮ LIỆU</span><h3>Sao lưu & phục hồi</h3></div></div>
+      <p class="data-description">Tải bản sao hoặc xem lịch sử của lớp ${esc(ui.classId)}.</p><div class="data-panel-actions">${btn('Xuất JSON sao lưu','jsonBackup()','primary')}${cloud.ready?btn('Lịch sử & khôi phục lớp','loadRecovery()'):''}</div><p class="data-note">JSON gồm dữ liệu đã tải trong phiên này; ảnh vẫn nằm trong kho OneDrive.</p></section>
+    <section class="data-panel"><div class="data-panel-heading"><span class="data-icon data-icon-sync" aria-hidden="true"></span><div><span class="data-eyebrow">CẬP NHẬT PHIÊN LÀM VIỆC</span><h3>Đồng bộ dữ liệu</h3></div></div>
+      <p class="data-description">Lấy dữ liệu mới nhất từ nguồn đang hoạt động.</p><div class="data-panel-actions">${cloud.ready?btn('Tải dữ liệu mới','refreshCloud()'):btn('Bật kết nối dữ liệu','enableFirebase()','primary')}${cloud.error||cloud.pending.size?btn('Thử đồng bộ lại','retryCloud()'):''}${cloud.pending.size?btn('Xuất phần chờ lưu','exportPendingDrafts()'):''}</div><p class="data-feedback ${cloud.error?'is-error':''}">${esc(cloud.error||(!cloud.ready?'Chưa kết nối dữ liệu dùng chung.':'Phần thay đổi được đồng bộ khi lưu biểu mẫu.'))}</p></section></div>
+    <div id="recoveryPanel" class="data-recovery"></div>
+    <section class="data-panel data-metrics"><div class="data-section-heading"><div><h3>Thống kê API</h3><p>24 giờ gần nhất · bao gồm các lượt trước khi chuyển nguồn.</p></div>${btn('Tải thống kê','loadApiMetrics()')}</div><div id="apiMetricsPanel"><p class="data-empty">Bấm Tải thống kê để kiểm tra thời gian xử lý và lỗi API.</p></div></section>
+    <details class="data-panel data-migration" id="databaseMigrationPanel" ${source==='firebase'?'':'hidden'}><summary>Chuyển nguồn chính thức · QTV</summary>
+      <p class="data-description">Chỉ dùng khi Firebase còn là nguồn chính. Cần bật bảo trì và giữ bản sao lưu đầy đủ trước khi chốt.</p><div class="data-panel-actions"><button type="button" class="btn" id="stageSupabaseButton" onclick="stageSupabaseData()">Sao chép thử & đối chiếu</button></div>
+      <label class="data-checkbox"><input type="checkbox" id="cutoverBackupConfirmed"> Tôi đã xuất bản sao lưu đầy đủ từ Firebase và giữ file trên máy.</label>
+      <div class="data-panel-actions">${btn('Chốt & đối chiếu lần cuối','finalizeSupabaseData()')}${btn('Kích hoạt Supabase','activateSupabaseData()','primary')}${btn('Kiểm tra nguồn hiện tại','checkCutoverStatus()')}${btn('Hủy khóa chốt','cancelSupabaseCutover()')}</div><div id="cutoverStatus" class="data-feedback" role="status"></div>
+    </details>
+    <details class="data-panel data-legacy" id="legacyDatabaseTools" ${source==='firebase'?'':'hidden'}><summary>Nhập dữ liệu cục bộ cũ</summary><p class="data-description">Chỉ nhập vào lớp trống. Giữ nguyên lớp đã có dữ liệu trên máy chủ.</p><div class="data-panel-actions">${btn('Xuất dữ liệu cục bộ ban đầu','exportLegacyData()')}${cloud.ready?btn('Chuyển dữ liệu cũ','migrateLegacyData()'):''}</div></details></div>`;
+}
+/** Cập nhật riêng trạng thái, không dựng lại cả trang làm mất phần đang mở. */
+function updateDatabaseOverview(){
+  if(ui.page!=='database')return;
+  if($('databaseSourcePanel'))$('databaseSourcePanel').innerHTML=renderDatabaseSource();
+  for(const id of ['databaseMigrationPanel','legacyDatabaseTools'])if($(id))$(id).hidden=ui.databaseStatus?.source!=='firebase';
+}
+async function loadDatabaseOverview(){
+  if(!hasAppRole('admin')||!cloud.ready||ui.databaseStatusLoading)return;
+  const epoch=cloud.epoch,owner=auth.email;ui.databaseStatusLoading=true;
+  try{
+    const results=await Promise.allSettled([databaseRequest('/supabase/cutover','GET',undefined,{silent:true}),databaseRequest('/supabase/status','GET',undefined,{silent:true})]);
+    if(epoch!==cloud.epoch||owner!==auth.email||!hasAppRole('admin'))return;
+    const [control,connection]=results,state={...ui.databaseStatus};
+    if(control.status==='fulfilled')Object.assign(state,{source:control.value.source,frozen:control.value.frozen});
+    state.connected=connection.status==='fulfilled'&&connection.value.connected;
+    const failed=results.find(r=>r.status==='rejected');state.error=failed?failed.reason.message:'';
+    state.message=state.error?'':state.source==='supabase'?'Supabase đã kết nối. Không cần chạy lại chuyển nguồn.':state.frozen?'Đang khóa ghi để chốt dữ liệu.':'Kết nối máy chủ đã được kiểm tra.';
+    ui.databaseStatus=state;ui.databaseStatusLoaded=true;ui.databaseStatusEpoch=epoch;updateDatabaseOverview();
+  }finally{ui.databaseStatusLoading=false;}
+}
+async function checkDatabaseSystem(){
+  const button=$('checkDatabaseButton');if(button?.disabled)return;if(button)button.disabled=true;
+  try{await Promise.allSettled([loadDatabaseOverview(),loadStorageStatus()]);}finally{if(button)button.disabled=false;}
 }
 
-async function checkSupabaseConnection(){
-  if(!hasAppRole('admin')||!cloud.ready)return;
-  const panel=$('supabaseStatus');if(panel)panel.textContent='Đang kiểm tra kết nối Supabase…';
-  try{
-    const result=await databaseRequest('/supabase/status');
-    if(panel)panel.textContent=result.connected?(result.storageReady?'Supabase đã kết nối, có thể sao chép thử và đối chiếu.':'Supabase đã kết nối. Cần chạy migration 0002_transactional_storage.sql trước khi sao chép thử.'):'Chưa xác nhận được kết nối.';
-  }catch(error){if(panel)panel.textContent=error.message;}
-}
+async function checkSupabaseConnection(){await loadDatabaseOverview();}
 
 async function loadApiMetrics(){
   if(!hasAppRole('admin')||!cloud.ready)return;
@@ -212,6 +239,9 @@ async function stageSupabaseData(){
   const release=beginPageLoading('Đang sao chép thử sang Supabase…');let completed=false;
   try{
     const status=await databaseRequest('/supabase/status');
+    if(status.activeDataSource==='supabase'){
+      ui.databaseStatus={...ui.databaseStatus,source:'supabase',connected:true,error:'',message:'Supabase đã là nguồn chính. Không cần sao chép thử lại.'};updateDatabaseOverview();return;
+    }
     if(!status.storageReady)throw Error('Cần chạy migration 0002_transactional_storage.sql trên Supabase trước.');
     let result=await databaseRequest('/supabase/stage','POST',{operation:'begin'});
     if(result.done&&await appConfirm('Bản sao thử trước đã hoàn tất. Tạo bản sao thử mới từ dữ liệu Firebase hiện tại?'))
@@ -277,6 +307,7 @@ async function activateSupabaseData(){
     }
     completed=true;
     if($('cutoverStatus'))$('cutoverStatus').textContent='Nguồn chính đã là Supabase. Giữ bảo trì bật, tải lại dữ liệu và kiểm tra các mẫu/ảnh bằng QTV trước khi tắt bảo trì.';
+    await loadDatabaseOverview();
   }catch(error){await appAlert(error.message);}
   finally{release(completed);cutoverBusy=false;}
 }

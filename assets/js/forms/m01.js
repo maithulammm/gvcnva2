@@ -16,17 +16,31 @@ function scheduleTimeTags(appointment,recorded=false) {
     return `<span class="schedule-tags"><span class="schedule-tag">${esc(displayDateText(appointment.planTime||'Chưa hẹn'))}</span></span>`;
   const label=session==='other'?'Giờ khác':MEETING_SESSIONS[session].label;
   const range=appointmentRange({...appointment,...slot}).join('–');
-  return `<span class="schedule-tags"><time class="schedule-tag schedule-tag-date" datetime="${esc(slot.date)}">${esc(displayDateText(slot.date))}</time> <span class="schedule-tag schedule-tag-${session}">${label}</span> <span class="schedule-tag schedule-tag-time">${esc(range)}</span>${recorded?'<span class="schedule-tag schedule-tag-recorded" title="Đã ghi nhận"><span aria-hidden="true">✓</span><span class="visually-hidden">Đã ghi nhận</span></span>':''}</span>`;
+  // Cảnh báo lịch cũ trùng lịch nghỉ, không tự dời hoặc sửa dữ liệu đã lưu.
+  const excluded=session==='other'?customHoliday(slot.date,...appointmentRange({...appointment,...slot})):isExcludedMeetingDate(slot.date,session);
+  const warning=excluded?'<span class="schedule-tag schedule-tag-holiday" title="Lịch cũ được giữ nguyên. Hãy sửa thủ công nếu cần.">⚠ Trùng lịch nghỉ</span>':'';
+  return `<span class="schedule-tags"><time class="schedule-tag schedule-tag-date" datetime="${esc(slot.date)}">${esc(displayDateText(slot.date))}</time> <span class="schedule-tag schedule-tag-${session}">${label}</span> <span class="schedule-tag schedule-tag-time">${esc(range)}</span>${warning}${recorded?'<span class="schedule-tag schedule-tag-recorded" title="Đã ghi nhận"><span aria-hidden="true">✓</span><span class="visually-hidden">Đã ghi nhận</span></span>':''}</span>`;
 }
 /**
  * Mỗi học sinh một dòng, từng lịch hẹn một hàng nhỏ; quyền sửa quyết định checkbox và các nút thao
  * tác.
  */
+function appointmentHolidayConflict(appointment){
+  const slot=scheduleSlot(appointment);
+  return slot.date&&(slot.session==='other'?customHoliday(slot.date,...appointmentRange({...appointment,...slot})):isExcludedMeetingDate(slot.date,slot.session));
+}
+function scheduleIssueFlags(appointments,m){
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  return {holiday:appointments.some(appointmentHolidayConflict),overdue:appointments.some(a=>scheduleSlot(a).date&&scheduleSlot(a).date<today&&!m.meetings.some(r=>r.appointmentId===a.id))};
+}
+function setScheduleIssueFilter(value){ui.scheduleIssueFilter=['holiday','overdue'].includes(value)?value:'all';render();}
 function renderM01() {
   const c=cls(),m=mdata(),canEdit=editable();
+  const flags=c.students.map(s=>scheduleIssueFlags(studentAppointments(c,ui.month,s.id),m));
   return `<section class="m01-section"><div class="section-head"><h2>Lịch gặp của lớp ${esc(c.id)} · ${esc(ui.month)}</h2><div class="actions">
     <span class="pill">${monthlyAppointments().length} lịch · ${plannedStudentIds(c,m).length}/${c.students.length} HS</span>
     ${canEdit?btn('Tự động xếp lịch tháng','autoScheduleMonth()','primary'):''}${monthlyAppointments().length?btn('Xuất lịch gặp','exportSchedule()'):''}${btn('Đến Mẫu 02',"navTo('m02')")}</div></div>
+    <div class="schedule-issue-filters" role="group" aria-label="Lịch cần xử lý">${[['all','Tất cả'],['holiday',`Trùng lịch nghỉ (${flags.filter(f=>f.holiday).length} HS)`],['overdue',`Quá hạn chưa gặp (${flags.filter(f=>f.overdue).length} HS)`]].map(([key,label])=>`<button class="btn small" aria-pressed="${(ui.scheduleIssueFilter||'all')===key}" onclick="setScheduleIssueFilter('${key}')">${label}</button>`).join('')}</div>
     <div class="card no-pad"><div class="table-wrap"><table class="m01-table"><thead><tr><th>${canEdit?'<input type="checkbox" data-schedule-select-all aria-label="Chọn tất cả học sinh đang hiển thị" onchange="selectAllScheduleStudents(this.checked)"> ':''}STT</th><th>Học sinh</th><th>Lịch dự kiến</th><th>Ưu tiên</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody>
     ${c.students.map((student,index)=>{
       const appointments=studentAppointments(c,ui.month,student.id);
@@ -36,5 +50,5 @@ function renderM01() {
         <td class="m01-priority">${appointments.map((a,i)=>`<label class="m01-entry schedule-priority"><input type="checkbox" aria-label="Ưu tiên lần ${i+1} của ${esc(student.name)}" ${a.priority===true?'checked':''} ${canEdit?'':'disabled'} onchange="setAppointmentPriority('${student.id}','${a.id}',this.checked)"><span class="visually-hidden">Ưu tiên lần ${i+1}</span></label>`).join('')||`<label class="schedule-priority"><input type="checkbox" aria-label="Ưu tiên ${esc(student.name)}" ${schedule.priority===true?'checked':''} ${canEdit?'':'disabled'} onchange="setAppointmentPriority('${student.id}','',this.checked)"><span class="visually-hidden">Ưu tiên</span></label>`}</td>
         <td class="long ${hasNote?'':'m01-empty'}">${appointments.map((a,i)=>`<div class="m01-entry ${a.note?'':'is-empty'}"><span class="m01-entry-label">Lần ${i+1} · </span>${esc(a.note||'—')}</div>`).join('')||esc(schedule.note||'—')}</td>
         <td class="m01-controls"><div class="m01-actions">${canEdit?scheduleActionIcon('add','Hẹn gặp',`openStudentAppointment('${student.id}')`):''}</div></td></tr>`;
-    }).join('')||'<tr><td colspan="6">Chưa có danh sách học sinh.</td></tr>'}</tbody></table></div></div></section>`;
+    }).map((row,index)=>row.replace('<tr ',`<tr data-schedule-holiday="${flags[index].holiday}" data-schedule-overdue="${flags[index].overdue}" `)).join('')||'<tr><td colspan="6">Chưa có danh sách học sinh.</td></tr>'}</tbody></table></div></div></section>`;
 }

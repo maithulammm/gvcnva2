@@ -278,6 +278,16 @@ function* automaticScheduleSteps(c=cls(),month=ui.month) {
   };
   for(const student of students)for(const appointment of studentAppointments(copy,month,student.id))addBusy(student.id,appointment);
   const priorityIds=new Set(students.filter(s=>m.schedule[s.id]?.priority===true||studentAppointments(copy,month,s.id).some(a=>a.priority===true)).map(s=>s.id));
+  // Chia tháng thành ba khoảng theo ngày thực sự có thể gặp (đã loại lịch nghỉ).
+  // Khoảng cách kiểm tra với cả lịch tương lai đã có, không chỉ lượt vừa tự xếp.
+  const eligibleDays=scheduleMonthDates(month).filter(date=>Object.keys(MEETING_SESSIONS).some(session=>!isExcludedMeetingDate(date,session)&&scheduleSessionAllowed(copy,date,session)));
+  const repeatAllowed=(studentId,date,appointments)=>{
+    if(!priorityIds.has(studentId)||!appointments.length)return true;
+    const day=Date.parse(date+'T00:00:00Z');
+    if([...studentDays.get(studentId)||[]].some(previous=>Math.abs(day-Date.parse(previous+'T00:00:00Z'))<7*86400000))return false;
+    const threshold=eligibleDays[Math.floor(eligibleDays.length*Math.min(appointments.length,2)/3)];
+    return !threshold||date>=threshold;
+  };
   let next=0,added=0;
   if (!students.length) return {classData:copy,added};
   for (const date of scheduleMonthDates(month)) {
@@ -293,6 +303,7 @@ function* automaticScheduleSteps(c=cls(),month=ui.month) {
     for (const student of candidates) {
       const appointments=studentAppointments(copy,month,student.id);
       if (studentDays.get(student.id)?.has(date)) continue;
+      if (!repeatAllowed(student.id,date,appointments)) continue;
       const info=MEETING_SESSIONS[session],appointment={id:newID(),date,session,topics:[],goal:'',note:'',priority:priorityIds.has(student.id),
         planTime:`${date.slice(8)}/${date.slice(5,7)}/${date.slice(0,4)} · ${info.label} ${info.time}`};
       m.schedule[student.id]=appointmentRollup(m.schedule[student.id]||{},[...appointments,appointment]);

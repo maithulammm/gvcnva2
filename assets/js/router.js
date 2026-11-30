@@ -172,6 +172,8 @@ function render() {
     check: renderCheck,
     export: renderExport,
   }[ui.page]();
+  // Giới hạn định dạng quản trị vào đúng trang, không ảnh hưởng các biểu mẫu GVCN.
+  $('view').setAttribute('data-admin-page',adminPages.includes(ui.page)?ui.page:'');
   renderResponsiveNavigation(permitted);
   adaptResponsiveTables();
   hydrateEvidenceImages($('view'));
@@ -179,5 +181,6 @@ function render() {
   updateStorageNotice();
   refreshButtonChoices();
   if(ui.page==='database'&&!ui.storageStatus&&!ui.storageStatusLoading)loadStorageStatus();
+  if(ui.page==='database'&&(!ui.databaseStatusLoaded||ui.databaseStatusEpoch!==cloud.epoch)&&!ui.databaseStatusLoading)loadDatabaseOverview();
   if(ui.page==='maintenance')checkMaintenance();
 }

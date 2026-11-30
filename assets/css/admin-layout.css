@@ -1,0 +1,50 @@
+/* Shared rhythm for administration pages; keep records and permissions unchanged. */
+#view[data-admin-page]:not([data-admin-page=""]){display:grid;gap:18px;min-width:0;max-width:1440px;margin-inline:auto;width:100%;}
+#view[data-admin-page]>.section-head{margin:0;gap:14px;align-items:center;}
+#view[data-admin-page] h2{font-size:21px;line-height:1.35;margin:0;}
+#view[data-admin-page] h3{font-size:17px;line-height:1.4;}
+#view[data-admin-page]>.card,#view[data-admin-page]>.cols2>.card{margin:0!important;border-radius:16px;min-width:0;}
+#view[data-admin-page] .card:not(.no-pad){padding:22px;}
+#view[data-admin-page] .help{font-size:13px;line-height:1.65;margin:10px 0;color:var(--muted);}
+#view[data-admin-page] .actions,#view[data-admin-page] .filterline{display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+#view[data-admin-page] .btn{width:auto;max-width:100%;min-height:40px;padding:9px 14px;font-size:13px;line-height:1.35;white-space:normal;}
+#view[data-admin-page] .actions-cell{vertical-align:middle;}
+#view[data-admin-page] td{vertical-align:middle;overflow-wrap:anywhere;}
+#view[data-admin-page] td .btn{min-height:34px;padding:6px 10px;margin:3px;font-size:12px;}
+#view[data-admin-page] .table-filter-panel{padding:12px 16px;}
+#view[data-admin-page] .table-filter-panel input{min-height:40px;font-size:14px;}
+#view[data-admin-page] .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch;}
+#view[data-admin-page] .cols2>.card{display:flex;flex-direction:column;gap:12px;}
+#view[data-admin-page] .cols2 .stack{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto;}
+#view[data-admin-page="maintenance"]>.card{display:grid;gap:14px;max-width:900px;width:100%;}
+#view[data-admin-page="maintenance"] label{display:grid;gap:8px;font-size:13px;font-weight:600;}
+#view[data-admin-page="maintenance"] textarea{width:100%;min-height:96px;}
+#view[data-admin-page="maintenance"] #maintenanceToggle{justify-self:start;min-width:150px;}
+#view[data-admin-page="calendar"] .school-calendar{display:grid;gap:16px;}
+#view[data-admin-page="calendar"] .school-calendar>.help{margin:0;}
+#view[data-admin-page="calendar"] .calendar-session-mode{display:flex;gap:8px;flex-wrap:wrap;}
+#view[data-admin-page="calendar"] .schedule-choice{min-height:40px;padding:8px 12px;font-size:13px;}
+#view[data-admin-page="calendar"] .calendar-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0;}
+#view[data-admin-page="calendar"] .school-calendar-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start;}
+#view[data-admin-page="calendar"] .school-calendar-body>div{min-width:0;}
+#view[data-admin-page="calendar"] .school-calendar-body h3{margin:0 0 12px;}
+#view[data-admin-page="calendar"] .calendar-day{min-height:64px;padding:6px;font-size:14px;}
+#view[data-admin-page="calendar"] .calendar-day small{font-size:10px;}
+#view[data-admin-page="calendar"] .calendar-selected{display:flex;flex-wrap:wrap;gap:6px;}
+@media(max-width:900px){
+  #view[data-admin-page="calendar"] .school-calendar-body{grid-template-columns:minmax(0,1fr);gap:18px;}
+}
+@media(max-width:700px){
+  #view[data-admin-page]:not([data-admin-page=""]){gap:12px;}
+  #view[data-admin-page]>.section-head{align-items:flex-start;flex-direction:column;gap:10px;}
+  #view[data-admin-page] h2{font-size:19px;}
+  #view[data-admin-page] .card:not(.no-pad){padding:16px;}
+  #view[data-admin-page] .cols2{grid-template-columns:minmax(0,1fr);gap:12px;}
+  #view[data-admin-page] .section-head>.actions{width:100%;}
+  #view[data-admin-page] .section-head>.actions>.btn,#view[data-admin-page] .cols2 .stack>.btn{flex:1 1 140px;}
+  #view[data-admin-page] .btn,#view[data-admin-page] td .btn{min-height:44px;}
+  #view[data-admin-page] .table-filter-panel{padding:12px;}
+  #view[data-admin-page="calendar"] .calendar-months{grid-template-columns:repeat(3,minmax(0,1fr));}
+  #view[data-admin-page="calendar"] .calendar-day{min-height:52px;padding:4px;}
+  #view[data-admin-page="calendar"] .schedule-calendar{gap:4px;}
+}

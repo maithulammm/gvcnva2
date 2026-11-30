@@ -5,6 +5,11 @@
   "compatibility_date": "2026-11-18",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "ratelimits": [{
+    "name": "GVCN_WRITE_LIMITER",
+    "namespace_id": "20261130",
+    "simple": { "limit": 60, "period": 60 }
+  }],
   "d1_databases": [{
     "binding": "GVCN_HISTORY",
     "database_name": "gvcn-history",

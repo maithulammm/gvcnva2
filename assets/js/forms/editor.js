@@ -234,7 +234,15 @@ function openModal(type, id = "", seed = {}) {
  * Kiểm tra lại ngữ cảnh, chuyển FormData sang bản ghi nghiệp vụ và lưu. Chỉ đóng/xóa bản nháp sau
  * khi lưu cục bộ thành công.
  */
-async function submitForm(e) {
+// Chặn nhấp đúp trong toàn bộ luồng xác thực/tải ảnh/lưu; retry vẫn dùng bản chờ đã tạo.
+let editorSubmitPromise=null;
+function submitForm(e){
+  e.preventDefault();
+  if(editorSubmitPromise)return editorSubmitPromise;
+  editorSubmitPromise=submitFormInternal(e).finally(()=>{editorSubmitPromise=null;});
+  return editorSubmitPromise;
+}
+async function submitFormInternal(e) {
   e.preventDefault();
   if (!ui.editing) return;
   if (!editorContextCurrent()) {
@@ -423,7 +431,7 @@ async function submitForm(e) {
   $("editor").close();
   ui.editing = null;
   render();
-  toast(cloud.ready ? "Đã lưu, đang đồng bộ dữ liệu…" : "Đã lưu thông tin.");
+  toast(cloud.ready ? "Đã giữ bản trên máy. Đang lưu lên hệ thống…" : "Đã lưu trên thiết bị này, chưa lưu lên hệ thống.");
   if(nextStudent)openNextMeeting(nextStudent);
 }
 /**

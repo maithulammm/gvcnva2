@@ -34,8 +34,9 @@ function installTableFilters(table,index){
   function apply(){
     const term=tableFilterText(state.search);
     let count=0;
-    for(const {row,values} of records){const match=!term||values.join(' ').includes(term);row.hidden=!match;if(match)count++;}
-    panel.querySelector('.table-filter-empty').hidden=!(count===0&&records.length&&term);
+    const issue=table.classList.contains('m01-table')?ui.scheduleIssueFilter:'all';
+    for(const {row,values} of records){const scopeMatch=issue==='holiday'?row.dataset.scheduleHoliday==='true':issue==='overdue'?row.dataset.scheduleOverdue==='true':true;const match=scopeMatch&&(!term||values.join(' ').includes(term));row.hidden=!match;if(match)count++;}
+    panel.querySelector('.table-filter-empty').hidden=!(count===0&&records.length&&(term||issue&&issue!=='all'));
     if(table.classList.contains('m01-table')&&editable())updateScheduleSelection();
   }
   global.addEventListener('input',()=>{state.search=global.value;apply();});

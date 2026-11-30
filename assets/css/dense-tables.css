@@ -6,6 +6,8 @@
 .schedule-tag-afternoon{background:var(--primary-soft);color:var(--primary);}
 .schedule-tag-other{background:#e8f1fb;border-color:#c8d8ed;color:#23517f;}
 .schedule-tag-recorded{background:#eaf5ed;color:#205a39;border-color:#c4dfcd;}
+.schedule-tag-holiday{background:#fff0cf;color:#784300;border-color:#d5a43c;font-weight:600;}
+[data-bs-theme="dark"] .schedule-tag-holiday{background:#49371b;color:#ffdc99;border-color:#80612b;}
 .m01-table .m01-entry{min-height:26px;padding:1px 0;line-height:1.4;}
 .schedule-priority{display:flex;align-items:center;gap:8px;cursor:pointer;}
 .schedule-priority input[type="checkbox"]{width:20px;height:20px;flex:0 0 20px;margin:0;}
