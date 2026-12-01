@@ -90,3 +90,7 @@ updateVisualViewport();
 
 initializeMsLogin();
 startMaintenanceMonitor();
+// Tab để lâu hoặc thiết bị vừa thức dậy vẫn cập nhật tháng, không cần tải lại trang.
+setInterval(()=>followCurrentReportMonth(),30000);
+window.addEventListener?.('focus',()=>followCurrentReportMonth());
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)followCurrentReportMonth();});

@@ -5,6 +5,27 @@ const MEETING_SESSIONS = {
   afternoon:{label:"Chiều",time:"15:00–15:20"},
 };
 const MEETING_TOPICS = ["Mục tiêu","Vở ghi","Học sinh chia sẻ"];
+/** Tháng lưu cuộc gặp thực tế lấy từ ngày gặp, không lấy từ bộ lọc đang xem. */
+function meetingReportMonth(meeting){
+  const text=meeting.actualDateTime||meeting.actual||'';
+  const iso=/\b(\d{4})-(\d{2})-\d{2}(?:T|\b)/.exec(text),local=/\b\d{1,2}\/(\d{1,2})\/(\d{4})\b/.exec(text);
+  return iso?`T${iso[2]}/${iso[1]}`:local?`T${local[1].padStart(2,'0')}/${local[2]}`:'';
+}
+function placeActualMeeting(c,sourceMonth,meeting){
+  const targetMonth=meetingReportMonth(meeting)||sourceMonth;
+  if(targetMonth!==sourceMonth){
+    const source=mdata(c,sourceMonth),target=mdata(c,targetMonth);
+    if(target.meetings.some(r=>r.id===meeting.id))throw Error('Tháng đích đã có cuộc gặp này. Hãy tải lại dữ liệu.');
+    source.meetings=source.meetings.filter(r=>r.id!==meeting.id);
+    // Chỉ bỏ lịch do cuộc gặp tự tạo; lịch dự kiến do GVCN lập vẫn được giữ lại.
+    const old=source.schedule[meeting.studentId];
+    if(old){const items=studentAppointments(c,sourceMonth,meeting.studentId),kept=items.filter(a=>a.sourceMeetingId!==meeting.id);
+      if(kept.length!==items.length)source.schedule[meeting.studentId]=appointmentRollup(old,kept);}
+    delete meeting.appointmentId;target.meetings.push(meeting);
+  }
+  syncActualMeetingSchedule(c,targetMonth,meeting);
+  return targetMonth;
+}
 /** Bổ sung dấu vết từ cuộc gặp thực tế, không tạo thêm cuộc gặp hoặc đổi lịch đã hẹn trước. */
 function syncActualMeetingSchedule(c,month,meeting){
   if(!meeting)return;

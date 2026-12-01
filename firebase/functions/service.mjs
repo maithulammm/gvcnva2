@@ -645,20 +645,27 @@ export function createService(db,{adminEmail='lammt@vietanhschool.edu.vn',clock=
         for(const [month,m]of Object.entries(c.months))for(const recordType of ['connections','meetings'])for(const row of m[recordType]){
           if(row.evidenceImages===undefined)continue;
           requireValue(Array.isArray(row.evidenceImages),'Danh sách ảnh không hợp lệ.');
-          const previousImages=old.data.months[month]?.[recordType].find(r=>r.id===row.id&&r.studentId===row.studentId)?.evidenceImages||[];
+          let priorRecord=old.data.months[month]?.[recordType].find(r=>r.id===row.id&&r.studentId===row.studentId);
+          let moved=false;
+          if(!priorRecord&&recordType==='meetings'){
+            // Chỉ mang ảnh theo cùng bản ghi, cùng học sinh, đã bị bỏ khỏi tháng nguồn.
+            // Việc đổi cả hai tháng vẫn chịu CAS và kiểm tra báo cáo đã khóa bên dưới.
+            const sources=Object.entries(old.data.months).filter(([key,value])=>key!==month&&value.meetings.some(r=>r.id===row.id&&r.studentId===row.studentId)&&!c.months[key]?.meetings.some(r=>r.id===row.id));
+            if(sources.length===1){priorRecord=sources[0][1].meetings.find(r=>r.id===row.id&&r.studentId===row.studentId);moved=true;}
+          }
+          const previousImages=priorRecord?.evidenceImages||[];
           const unchangedLegacy=row.evidenceImages.length<=previousImages.length&&row.evidenceImages.every(image=>image&&previousImages.some(oldImage=>oldImage&&(image.id&&image.id===oldImage.id&&image.provider===oldImage.provider||image.provider==='legacy'&&legacyId(oldImage)===image.id||JSON.stringify(image)===JSON.stringify(oldImage))));
           requireValue(Array.isArray(row.evidenceImages)&&(row.evidenceImages.length<=2||unchangedLegacy),'Tối đa 2 ảnh minh chứng mỗi bản ghi.');
           row.evidenceImages=row.evidenceImages.map(image=>{
             requireValue(image&&typeof image==='object','Ảnh minh chứng không hợp lệ.');
             if(image.provider==='school'){
               const existing=previousImages.find(a=>a.provider==='school'&&a.id===image.id);
-              const stored=school.evidence?.[image.id]||(existing?{...existing,classId:id,month,studentId:row.studentId,recordType}:null);
+              const stored=moved&&existing?{...existing,classId:id,month,studentId:row.studentId,recordType}:school.evidence?.[image.id]||(existing?{...existing,classId:id,month,studentId:row.studentId,recordType}:null);
               requireValue(stored&&stored.classId===id&&stored.month===month&&stored.studentId===row.studentId&&(stored.recordType||'connections')===recordType,'Ảnh không thuộc học sinh/lớp/tháng hoặc loại biểu mẫu này.',403);
               return {provider:'school',id:stored.id,size:stored.size,mimeType:stored.mimeType};
             }
             if(image.provider==='legacy'){
-              const prior=old.data.months[month]?.[recordType].find(r=>r.id===row.id&&r.studentId===row.studentId);
-              const original=prior?.evidenceImages?.find(a=>legacyId(a)===image.id);
+              const original=priorRecord?.evidenceImages?.find(a=>legacyId(a)===image.id);
               requireValue(original,'Liên kết ảnh cũ đã thay đổi.',409);return original;
             }
             // Tương thích bản cũ: metadata OneDrive hiện có vẫn được giữ, không tạo link công khai.

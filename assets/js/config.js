@@ -29,7 +29,15 @@ const YEARS = "2026-2027";
 
 const DATA_KEY = "VA_GVCN_MSAL_PROTOTYPE_DATA_V1";
 
-const MONTH_DEFAULT = "T11/2026";
+/** Lấy tháng theo giờ Việt Nam, giới hạn trong năm học hiện đang mở. */
+function currentReportMonth(now=new Date()){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',month:'2-digit',year:'numeric'}).formatToParts(now);
+  const month=parts.find(p=>p.type==='month').value,year=parts.find(p=>p.type==='year').value;
+  const key=`T${month}/${year}`;
+  if(MONTHS.includes(key))return key;
+  return `${year}-${month}`<'2026-09'?MONTHS[0]:MONTHS.at(-1);
+}
+const MONTH_DEFAULT = currentReportMonth();
 
 const VIEW_LIST = [
   ["dashboard", "<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" fill=\"currentColor\" class=\"bi bi-grid-1x2\" viewBox=\"0 0 16 16\">\n  <path d=\"M6 1H1v14h5zm9 0h-5v5h5zm0 9v5h-5v-5zM0 1a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm9 0a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zm1 8a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1z\"/>\n</svg>", "Tổng quan"],

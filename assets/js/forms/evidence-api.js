@@ -94,7 +94,7 @@ async function openEvidenceImage(button){
     $('evidenceFullImage').src=url;$('evidenceViewer').showModal();
   }catch(error){state.textContent='Chưa tải được ảnh';appAlert(error.message);}
 }
-async function uploadSchoolEvidence(editor,onProgress=()=>{}){
+async function uploadSchoolEvidence(editor,onProgress=()=>{},month=editor.month){
   const state=editor.evidence;if(!state)return [];
   if(state.busy)throw Error('Đang xử lý ảnh. Vui lòng chờ.');
   if(!state.entries.some(item=>!item.meta))return state.entries.map(item=>item.meta);
@@ -113,7 +113,7 @@ async function uploadSchoolEvidence(editor,onProgress=()=>{}){
       if(!evidenceCurrent(editor))throw Error('Phiên hoặc dữ liệu đã thay đổi.');
       state.status='Đang tải ảnh '+(completed+1)+'/'+total+'…';onProgress(completed,total,state.status);renderEvidenceEditor();
       const bytes=new Uint8Array(await item.file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-      const uploaded=await evidenceApi('/evidence/'+editor.classId+'/upload',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({month:editor.month,studentId,recordType:editor.type==='m02'?'meetings':'connections',uploadId:item.uploadId,contentBase64:btoa(binary)})});
+      const uploaded=await evidenceApi('/evidence/'+editor.classId+'/upload',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({month,studentId,recordType:editor.type==='m02'?'meetings':'connections',uploadId:item.uploadId,contentBase64:btoa(binary)})});
       const meta=evidenceMetadata(uploaded);if(meta?.provider!=='school')throw Error('Kho ảnh trả kết quả chưa hợp lệ.');
       if(!evidenceCurrent(editor))throw Error('Phiên hoặc dữ liệu đã thay đổi.');
       item.meta=meta;saveEditorDraft();

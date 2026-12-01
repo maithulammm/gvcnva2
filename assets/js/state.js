@@ -18,6 +18,7 @@ let ui = {
   grade: "6",
   classId: "6A1",
   month: MONTH_DEFAULT,
+  clockMonth: MONTH_DEFAULT,
   page: "dashboard",
   search: "",
   workFilter: "all",

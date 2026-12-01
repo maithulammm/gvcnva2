@@ -280,6 +280,11 @@ async function submitFormInternal(e) {
   if(type==='m02') {
     try { record=serializeMeetingInputs(fd,record); }
     catch(error) { appAlert(error.message);return; }
+    const target=meetingReportMonth(record);
+    if(!MONTHS.includes(target)){appAlert('Ngày gặp phải thuộc năm học đang quản lý.');return;}
+    if(!hasAppRole('admin')&&!['draft','returned'].includes(mdata(cls(),target,false).approval.state)){
+      appAlert('Báo cáo tháng '+target+' đã khóa. Hãy liên hệ BGH trước khi chuyển cuộc gặp.');return;
+    }
   }
   let releaseEvidenceLoading;
   if(['m02','m03'].includes(type)){
@@ -292,7 +297,7 @@ async function submitFormInternal(e) {
     saveButton.innerHTML='<span class="request-spinner" aria-hidden="true"></span> Đang lưu…';
     $('modalBody').inert=true;
     try{
-      record.evidenceImages=await uploadConnectionEvidence(editor,(done,total,message)=>releaseUpload.update(Math.round(done/Math.max(total,1)*70),message));
+      record.evidenceImages=await uploadConnectionEvidence(editor,(done,total,message)=>releaseUpload.update(Math.round(done/Math.max(total,1)*70),message),type==='m02'?meetingReportMonth(record):editor.month);
       if(!evidenceCurrent(editor))return;
       uploaded=true;releaseUpload.update(70,'Đang lưu dữ liệu, vui lòng chờ...');
     }catch(error){appAlert(error.message);return;}
@@ -417,7 +422,11 @@ async function submitFormInternal(e) {
         id: newID(),
       });
   }
-  if(type==='m02')syncActualMeetingSchedule(c,ui.month,id?lookup(type,id):m.meetings.at(-1));
+  let savedMonth=ui.month;
+  if(type==='m02'){
+    try{savedMonth=placeActualMeeting(c,ui.month,id?lookup(type,id):m.meetings.at(-1));}
+    catch(error){Object.assign(c,beforeSave);releaseEvidenceLoading?.(false);appAlert(error.message);return;}
+  }
   if (!save()) {
     releaseEvidenceLoading?.(false);
     Object.assign(c,beforeSave);
@@ -426,6 +435,7 @@ async function submitFormInternal(e) {
   }
   releaseEvidenceLoading?.();
   clearEditorDraft();
+  ui.month=savedMonth;
   const nextStudent=type==='m02'&&e.submitter?.id==='modalSaveNext'?record.studentId:'';
   resetEvidenceEditor();
   $("editor").close();

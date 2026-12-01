@@ -32,6 +32,22 @@ test('loading assigned class repairs November once with snapshot and leaves lock
   assert.equal((await api.bootstrap(teacher)).revisions['8C3'],boot.revisions['8C3']);
 });
 
+test('meeting photos follow the same record across months atomically, but cannot be copied to another month',async()=>{
+  const {api,saved}=await photosFixture();
+  const photo=await api.registerEvidence(teacher,'8C3',{month:'T11/2026',studentId:'S1',uploadId:'move-paper',recordType:'meetings'},
+    {driveId:'drive',itemId:'move-paper',size:10,mimeType:'image/jpeg',recordType:'meetings'});
+  const c=structuredClone(saved.data);
+  c.months['T11/2026'].meetings=[{id:'MOVE',studentId:'S1',actual:'26/11/2026 09:55',evidenceImages:[photo]}];
+  const first=await api.putClass(teacher,'8C3',{classData:c,revision:saved.revision});
+  const next=structuredClone(first.data);next.months['T12/2026']={...emptyMonth(),meetings:[{...next.months['T11/2026'].meetings[0],actual:'01/12/2026 15:00'}]};
+  await assert.rejects(api.putClass(teacher,'8C3',{classData:next,revision:first.revision}),{status:403});
+  next.months['T11/2026'].meetings=[];
+  const moved=await api.putClass(teacher,'8C3',{classData:next,revision:first.revision});
+  assert.equal(moved.data.months['T11/2026'].meetings.length,0);
+  assert.equal(moved.data.months['T12/2026'].meetings[0].evidenceImages[0].id,photo.id);
+  assert.equal((await api.evidenceItem(teacher,'8C3',photo.id)).itemId,'move-paper');
+});
+
 test('M02 paper photos are scoped separately, allow blank goals, preserve M03 and clean up on deletion',async()=>{
   const {api,photos,saved}=await photosFixture();
   const contactBefore=structuredClone(saved.data.months['T11/2026'].connections);

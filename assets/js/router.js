@@ -2,6 +2,18 @@
 
 // Navigation, selectors and page rendering.
 
+/** Chỉ đổi ở ranh giới tháng; cho phép xem tháng cũ thủ công trong tháng hiện tại. */
+function followCurrentReportMonth(now=new Date()){
+  const month=currentReportMonth(now);
+  if(ui.clockMonth===month)return false;
+  if(ui.editing||cloud.busy||cloud.worker||cloud.pending.size||pageLoading.pending.size||
+    Object.keys(cloud.unassignedDrafts).length||['editor','appDialog','formHelp'].some(id=>$(id)?.open)||
+    ui.page==='calendar'&&calendarDirty())return false;
+  ui.clockMonth=month;ui.month=month;ui.profileId='';ui.scheduleIssueFilter='all';
+  if(auth.account&&appData){render();toast('Đã chuyển tháng báo cáo sang '+month+'.');}
+  return true;
+}
+
 function markChanged() {
   if (save())
     toast(

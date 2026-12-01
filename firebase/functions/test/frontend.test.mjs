@@ -70,6 +70,25 @@ test('M02 failed photo upload keeps form and original report unchanged',async()=
   assert(f.alerts.includes('Upload failed'));
 });
 
+test('report month follows Vietnam time, preserves manual selection and defers rollover during editing or saving',async()=>{
+  const f=frontend();await f.login();
+  assert.equal(f.run(`currentReportMonth(new Date('2026-11-30T16:59:59Z'))`),'T11/2026');
+  assert.equal(f.run(`currentReportMonth(new Date('2026-11-30T17:00:00Z'))`),'T12/2026');
+  assert.equal(f.run(`currentReportMonth(new Date('2026-12-31T17:00:00Z'))`),'T01/2027');
+  assert.equal(f.run(`currentReportMonth(new Date('2027-08-01T00:00:00Z'))`),'T05/2027');
+  f.run(`ui.clockMonth='T11/2026';ui.month='T11/2026';ui.editing={type:'m02'}`);
+  assert.equal(f.run(`followCurrentReportMonth(new Date('2026-12-01T00:00:00Z'))`),false);
+  assert.equal(f.run('ui.month'),'T11/2026');
+  f.run(`ui.editing=null;cloud.pending.add(ui.classId)`);
+  assert.equal(f.run(`followCurrentReportMonth(new Date('2026-12-01T00:00:00Z'))`),false);
+  f.run(`cloud.pending.clear()`);
+  assert.equal(f.run(`followCurrentReportMonth(new Date('2026-12-01T00:00:00Z'))`),true);
+  assert.equal(f.run('ui.month'),'T12/2026');
+  f.run(`ui.month='T10/2026'`);
+  assert.equal(f.run(`followCurrentReportMonth(new Date('2026-12-02T00:00:00Z'))`),false);
+  assert.equal(f.run('ui.month'),'T10/2026');
+});
+
 test('priority pupils receive three appointments before ordinary second-round allocation is exhausted',async()=>{
   const f=frontend();await f.login();
   f.run(`cls().students=Array.from({length:23},(_,i)=>({id:'S'+i,name:'Student '+i}));
@@ -92,6 +111,26 @@ test('priority automatic visits spread across the month with a seven-day gap and
     globalThis.result=buildAutomaticSchedule().classData;`);
   assert(f.run(`studentAppointments(result,ui.month,'S0').every(a=>a.id==='FUTURE'||Math.abs(Date.parse(a.date)-Date.parse('2026-11-20'))>=7*86400000)`));
   assert.equal(f.run(`studentAppointments(result,ui.month,'S0').find(a=>a.id==='FUTURE').note`),'Keep');
+});
+
+test('editing a November meeting to December moves it once, retains its ID/photo and removes only its old mirror',async()=>{
+  const f=frontend();await f.login();
+  f.run(`cls().students=[{id:'S1',name:'Student'}];mdata().meetings=[{id:'MOVE',studentId:'S1',actualDateTime:'2026-11-26T09:55',actual:'26/11/2026 09:55',evidenceImages:[{provider:'school',id:'a'.repeat(64),size:10,mimeType:'image/jpeg'}]}];syncActualMeetingSchedule(cls(),ui.month,mdata().meetings[0]);openModal('m02','MOVE');`);
+  f.ctx.input={studentId:'S1',actualDateTime:'2026-12-01T15:00',actualLocation:'Phòng 6A1'};
+  await f.run('submitForm({preventDefault(){},currentTarget:input})');
+  assert.equal(f.run('ui.month'),'T12/2026');assert.equal(f.run('mdata().meetings.length'),1);
+  assert.equal(f.run('mdata().meetings[0].id'),'MOVE');assert.equal(f.run('mdata().meetings[0].evidenceImages.length'),1);
+  assert.equal(f.run(`mdata(cls(),'T11/2026').meetings.length`),0);
+  assert.equal(f.run(`studentAppointments(cls(),'T11/2026','S1').length`),0);
+  assert.equal(f.run(`studentAppointments(cls(),'T12/2026','S1').length`),1);
+});
+
+test('teacher cannot move a meeting into a locked reporting month',async()=>{
+  const f=frontend();await f.login();
+  f.run(`cls().students=[{id:'S1',name:'Student'}];auth.assignment={role:'gvcn',roles:['gvcn'],classId:ui.classId};mdata(cls(),'T12/2026').approval.state='submitted';openModal('m02')`);
+  f.ctx.input={studentId:'S1',actualDateTime:'2026-12-01T15:00',actualLocation:'Phòng 6A1'};
+  await f.run('submitForm({preventDefault(){},currentTarget:input})');
+  assert(f.alerts.some(x=>x.includes('đã khóa')));assert.equal(f.run(`mdata(cls(),'T12/2026').meetings.length`),0);
 });
 
 test('unplanned actual meetings sync once into M01 and retain linkage on edits',async()=>{
@@ -1673,6 +1712,8 @@ function frontend({memory=new Map(),api}={}) {
   ctx.appConfirm=async message=>ctx.confirm(message);
   ctx.appPrompt=async message=>ctx.prompt(message);
   async function login() {
+    // Các kịch bản nghiệp vụ bên dưới dùng dữ liệu tháng 11 cố định, không phụ thuộc ngày chạy.
+    run("ui.month='T11/2026';ui.clockMonth='T11/2026'");
     // Local feature tests explicitly opt out of the production Firebase default.
     if (!api) run('readCloudConfig=()=>({enabled:false})');
     run(`auth.config={tenantId:'22222222-2222-2222-2222-222222222222'};
