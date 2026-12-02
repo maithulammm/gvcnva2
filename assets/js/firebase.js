@@ -26,7 +26,8 @@ function storePendingDrafts() {
     ...Object.fromEntries(
       [...cloud.pending].map((id) => [
         id,
-        { data: appData.classes[id], revision: cloud.revisions[id] || 0 },
+        { data: appData.classes[id], revision: cloud.revisions[id] || 0,
+          ...(!cloud.blockedDrafts.has(id)&&cloud.baselines[id]?{baseline:cloud.baselines[id]}:{}) },
       ]),
     ),
   };
@@ -72,7 +73,15 @@ function restorePendingDrafts(raw) {
       continue;
     }
     if (classFingerprint(draft.data) === cloud.baselines[id]) continue;
-    if (draft.revision !== cloud.revisions[id]) conflict = true;
+    if (draft.revision !== cloud.revisions[id]) {
+      conflict = true;
+      // Bản chờ cũ không có dữ liệu gốc để đối chiếu: không suy đoán phần nào là sửa/xóa.
+      if(!draft.baseline)cloud.blockedDrafts.add(id);
+    }
+    if(draft.baseline){
+      try{const baseline=JSON.parse(draft.baseline);if(baseline.id!==id)throw Error('invalid');cloud.baselines[id]=draft.baseline;}
+      catch{cloud.blockedDrafts.add(id);conflict=true;}
+    }
     appData.classes[id] = draft.data;
     cloud.revisions[id] = draft.revision;
     cloud.pending.add(id);
@@ -95,6 +104,7 @@ function resetCloud() {
   cloud.error = "";
   cloud.assignment = null;
   cloud.unassignedDrafts = {};
+  cloud.blockedDrafts = new Set();
   cloud.pending = new Set();
   cloud.revisions = {};
   cloud.baselines = {};
@@ -329,16 +339,36 @@ function buildRecordPatch(baseline,snapshot){
     for(const collection of ['meetings','connections','plans','previous','schedule','notes']){
       if(stableString(old[collection])===stableString(next[collection]))continue;
       if(collection==='notes'){
-        operations.push({month,collection,id:'notes',operation:'upsert',value:next.notes||{}});continue;
+        operations.push({month,collection,id:'notes',operation:'upsert',value:next.notes||{},expected:{exists:true,value:old.notes||{}}});continue;
       }
       const keyed=value=>collection==='schedule'?(value||{}):Object.fromEntries((value||[]).map(row=>[row.id,row]));
       const left=keyed(old[collection]),right=keyed(next[collection]);
       if(Object.keys(left).includes('undefined')||Object.keys(right).includes('undefined'))return null;
       for(const id of new Set([...Object.keys(left),...Object.keys(right)]))if(stableString(left[id])!==stableString(right[id]))
-        operations.push({month,collection,id,operation:right[id]===undefined?'delete':'upsert',...(right[id]===undefined?{}:{value:right[id]})});
+        operations.push({month,collection,id,operation:right[id]===undefined?'delete':'upsert',expected:left[id]===undefined?{exists:false}:{exists:true,value:left[id]},...(right[id]===undefined?{}:{value:right[id]})});
     }
   }
   return operations.length&&operations.length<=2000?{monthVersions,operations}:null;
+}
+
+/** Ghép phần vừa nhập thêm trong lúc chờ lưu, không biến bản mới từ máy chủ thành thao tác xóa. */
+function mergeClassAfterSave(snapshot,local,acknowledged){
+  const merged=JSON.parse(JSON.stringify(acknowledged));
+  const {months:ignored,...metadata}=local;
+  for(const key of Object.keys(metadata))if(stableString(local[key])!==stableString(snapshot[key]))merged[key]=JSON.parse(JSON.stringify(local[key]));
+  const delta=buildRecordPatch({...snapshot,...metadata},local);
+  for(const op of delta?.operations||[]){
+    const month=merged.months[op.month] ||= JSON.parse(JSON.stringify(local.months[op.month]));
+    if(op.collection==='notes'){month.notes=JSON.parse(JSON.stringify(op.value));continue;}
+    if(op.collection==='schedule'){
+      if(op.operation==='delete')delete month.schedule[op.id];else month.schedule[op.id]=JSON.parse(JSON.stringify(op.value));
+    }else{
+      const rows=month[op.collection],index=rows.findIndex(row=>row.id===op.id);
+      if(op.operation==='delete'){if(index>=0)rows.splice(index,1);}
+      else if(index>=0)rows[index]=JSON.parse(JSON.stringify(op.value));else rows.push(JSON.parse(JSON.stringify(op.value)));
+    }
+  }
+  return merged;
 }
 
 async function flushCloud() {
@@ -346,6 +376,7 @@ async function flushCloud() {
   if (cloud.worker) return cloud.worker;
   if (!cloud.ready) return;
   if (cloud.error) throw Error(cloud.error);
+  if(cloud.blockedDrafts.size)throw Error('Bản chờ cũ thiếu dữ liệu gốc để đối chiếu với máy chủ. Hãy tải bản dự phòng trước; không thể tự ghi đè an toàn.');
   scanPendingClasses();
   const epoch = cloud.epoch;
   if (!cloud.pending.size) return;
@@ -367,12 +398,8 @@ async function flushCloud() {
         // Chỉ nâng revision sau xác nhận từ API; request thất bại phải giữ bản chờ.
         cloud.revisions[id] = result.revision;
         cloud.baselines[id] = classFingerprint(result.data);
-        if (
-          classFingerprint(appData.classes[id]) ===
-          classFingerprint(snapshot)
-        )
-          // Keep the class reference used by an open, unsaved next-student form.
-          Object.assign(appData.classes[id],result.data);
+        // Giữ tham chiếu lớp của popup đang mở, đồng thời giữ cả thay đổi từ máy khác.
+        Object.assign(appData.classes[id],mergeClassAfterSave(snapshot,appData.classes[id],result.data));
         // Người dùng có thể nhập thêm trong lúc await; quét lại để không bỏ sót lần sửa mới.
         cloud.pending.delete(id);
         scanPendingClasses();
@@ -526,7 +553,7 @@ function updateStorageNotice() {
     (cloud.error ||
       cloud.pending.size ||
       Object.keys(cloud.unassignedDrafts).length)
-      ? `<div class="save-feedback ${cloud.error?'save-feedback-error':''}" role="status"><strong>${saveState}</strong><span>Bản đang sửa được giữ trên thiết bị này.</span>${!cloud.worker?btn("Thử lưu lại", "retryCloud()")+btn("Tải bản dự phòng", "exportPendingDrafts()"):''}</div>`
+      ? `<div class="save-feedback ${cloud.error?'save-feedback-error':''}" role="status"><strong>${saveState}</strong><span>Bản đang sửa được giữ trên thiết bị này.</span>${!cloud.worker?btn("Thử lưu lại", "retryCloud()")+btn("Tải bản dự phòng", "exportPendingDrafts()"):''}${cloud.error?`<small class="save-feedback-detail">${esc(cloud.error)}</small>`:''}</div>`
       : cloud.ready&&cloud.lastSync?'<span class="save-feedback-saved" role="status">✓ Đã lưu</span>':"";
 }
 

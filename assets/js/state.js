@@ -47,4 +47,5 @@ const cloud = {
   epoch: 0,
   lastSync: "",
   unassignedDrafts: {},
+  blockedDrafts: new Set(),
 };

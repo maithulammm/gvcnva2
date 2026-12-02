@@ -1,6 +1,7 @@
 .save-feedback{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13px;max-width:100%;}
 .save-feedback span{color:var(--muted);}
 .save-feedback-error{border-inline-start:4px solid var(--red);}
+.save-feedback-detail{flex-basis:100%;overflow-wrap:anywhere;color:var(--red);line-height:1.5;}
 .save-feedback .btn{min-height:40px;font-size:13px;}
 .save-feedback-saved{font-size:12px;color:var(--green);}
 .report-tasks{margin-bottom:16px;}

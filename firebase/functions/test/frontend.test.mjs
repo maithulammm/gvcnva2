@@ -89,6 +89,19 @@ test('report month follows Vietnam time, preserves manual selection and defers r
   assert.equal(f.run('ui.month'),'T10/2026');
 });
 
+test('save acknowledgement retains both a remote addition and edits made locally while saving',async()=>{
+  const f=frontend();await f.login();
+  f.run(`globalThis.sent=JSON.parse(JSON.stringify(cls()));sent.months[ui.month]=mdata();sent.months[ui.month].connections=[{id:'mine',message:'sent'}];sent=JSON.parse(JSON.stringify(sent));
+    globalThis.local=JSON.parse(JSON.stringify(sent));local.months[ui.month].connections[0].message='typed during request';
+    globalThis.remote=JSON.parse(JSON.stringify(sent));remote.months[ui.month]._revision=9;remote.months[ui.month].connections.push({id:'theirs',message:'keep remote'});
+    globalThis.merged=mergeClassAfterSave(sent,local,remote);`);
+  assert.equal(f.run(`merged.months[ui.month].connections.length`),2);
+  assert.equal(f.run(`merged.months[ui.month].connections[0].message`),'typed during request');
+  assert.equal(f.run(`merged.months[ui.month].connections[1].message`),'keep remote');
+  assert.equal(f.run(`merged.months[ui.month]._revision`),9);
+  assert(!f.run(`buildRecordPatch(remote,merged).operations.some(op=>op.id==='theirs')`));
+});
+
 test('priority pupils receive three appointments before ordinary second-round allocation is exhausted',async()=>{
   const f=frontend();await f.login();
   f.run(`cls().students=Array.from({length:23},(_,i)=>({id:'S'+i,name:'Student '+i}));
@@ -1802,6 +1815,34 @@ test('reload restores unsynced draft and conflict refuses to overwrite a newer s
   await f.run('retryCloud()');assert(f.run('cloud.error'));
   assert.equal((await api.bootstrap(admin)).classes['6A1'].students[0].name,'Changed on another computer');
   assert(memory.has(key));
+});
+
+test('restored pending edits merge with another device addition without deleting either record',async()=>{
+  const api=createService(memoryDatabase()),memory=new Map();
+  const first=frontend({api,memory});await first.login();
+  first.run(`cls().students=[{id:'S1',name:'Student',code:''}];save()`);await first.run('flushCloud()');
+  first.run(`mdata().connections.push({id:'MINE',studentId:'S1',date:'2026-11-20',channel:'Tin nhắn',recipient:'Mẹ'});save()`);
+  const backupKey=first.run('cloudCacheKey()+"_PENDING"');
+  assert(JSON.parse(memory.get(backupKey)).classes['6A1'].baseline);
+  const server=await api.bootstrap(admin),c=structuredClone(server.classes['6A1']);
+  c.months['T11/2026'] ||= {schedule:{},meetings:[],connections:[],previous:[],plans:[],notes:{},approval:{state:'draft',history:[]}};
+  c.months['T11/2026'].connections.push({id:'THEIRS',studentId:'S1',date:'2026-11-21',channel:'Tin nhắn',recipient:'Cha'});
+  await api.putClass(admin,'6A1',{classData:c,revision:server.revisions['6A1']});
+  const restored=frontend({api,memory});await restored.login();
+  await restored.run('retryCloud()');
+  const saved=await api.bootstrap(admin);
+  assert.deepEqual(saved.classes['6A1'].months['T11/2026'].connections.map(r=>r.id).sort(),['MINE','THEIRS']);
+  assert.equal(restored.run('cloud.pending.size'),0);
+});
+
+test('old pending draft without baseline cannot overwrite a newer server revision on retry',async()=>{
+  const f=frontend();await f.login();
+  f.run(`cloud.ready=true;cloud.baselines[ui.classId]=classFingerprint(cls());cloud.revisions[ui.classId]=3;
+    globalThis.oldDraft=JSON.parse(JSON.stringify(cls()));oldDraft.students.push({id:'LOCAL',name:'Keep draft'});
+    restorePendingDrafts(JSON.stringify({year:YEARS,classes:{[ui.classId]:{revision:2,data:oldDraft}}}));`);
+  assert(f.run('cloud.blockedDrafts.has(ui.classId)'));
+  await assert.rejects(f.run(`cloud.error='';flushCloud()`),/thiếu dữ liệu gốc/);
+  assert(f.run(`cls().students.some(s=>s.id==='LOCAL')`));
 });
 
 test('an edit made while a Firebase write is in flight is saved in the next revision',async()=>{
