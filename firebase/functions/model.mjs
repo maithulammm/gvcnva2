@@ -169,20 +169,8 @@ export function authorizeClassEdit(u,old,c) {
     requireValue(!studentReferences(old,st.id),`Không thể xóa ${st.name}: đã có dữ liệu biểu mẫu liên quan.`,409);
   for(const month of new Set([...Object.keys(old.months),...Object.keys(c.months)])) {
     const before=old.months[month]||emptyMonth(), after=c.months[month]||emptyMonth();
-    requireValue(same(before.approval,after.approval),'Trạng thái duyệt chỉ được thay đổi qua quy trình xác nhận.',403);
+    requireValue(same(before.approval,after.approval),'Lịch sử trạng thái cũ được giữ nguyên.',403);
     requireValue(!old.months[month] || c.months[month],'Không được xóa toàn bộ tháng đã lưu.');
-    if(!isAdmin && !['draft','returned'].includes(before.approval.state))
-      requireValue(same(before,after),'Báo cáo tháng này đã khóa.',403);
-  }
-  if(!isAdmin) {
-    const profileIds=new Set([...old.profiles,...c.profiles].map(p=>p.id));
-    for(const id of profileIds) {
-      const a=old.profiles.find(p=>p.id===id), b=c.profiles.find(p=>p.id===id);
-      if(same(a,b)) continue;
-      const months=new Set([a?.startMonth,b?.startMonth].filter(Boolean));
-      for(const [month,m] of Object.entries(old.months)) if(m.meetings.some(r=>r.profileId===id)) months.add(month);
-      for(const month of months) requireValue(['draft','returned'].includes((old.months[month]||emptyMonth()).approval.state),'Hồ sơ M05 thuộc tháng đã khóa.',403);
-    }
   }
 }
 export function validateReport(c,month) {

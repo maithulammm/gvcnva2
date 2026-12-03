@@ -36,7 +36,7 @@ const FORM_HELP={
     'Mỗi kế hoạch cần mục tiêu đo được, biện pháp khả thi, thời hạn, người phối hợp và cách đánh giá.',
     'Ghi rõ ai làm gì và tần suất rà soát. Chỉ chia sẻ thông tin cần thiết với người có nhiệm vụ.',
     'Cuối kỳ đánh giá theo dữ liệu thực tế; nêu việc hoàn tất, cần tiếp tục hoặc cần điều chỉnh. Vấn đề vượt chuyên môn chuyển bộ phận có thẩm quyền.',
-    'Dùng Kiểm tra & xác nhận để gửi BGH theo quy trình hiện tại; không tự ghi đã được duyệt.'
+    'Dùng Kiểm tra dữ liệu để rà soát thông tin; GVCN vẫn có thể sửa dữ liệu lớp mình sau khi lưu.'
   ],example:'Trong 3 tuần, nộp đúng hạn ít nhất 4/5 bài mỗi tuần; học sinh dùng bảng kiểm, GVCN rà soát thứ Sáu và đối chiếu nhật ký nộp bài.'},
   m05:{title:'Mẫu 05 · Theo dõi cá nhân',purpose:'Theo dõi chiều sâu quá trình phát triển của một học sinh qua nhiều mốc; không thay thế nhật ký lượt gặp ở Mẫu 02.',steps:[
     'Chỉ mở phiếu khi học sinh cần theo dõi liên tục hoặc có mục tiêu phát triển riêng; không bắt buộc mở cho mọi học sinh.',
@@ -138,7 +138,7 @@ function startGvcnTour(){
     ['m03','#view .section-head','Bước 3 · Kết nối phụ huynh','Ghi lần kết nối đã thực hiện. Mặc định Tin nhắn và Mẹ; đổi nếu cần. Nội dung và phản hồi không bắt buộc. Có thể thêm tối đa 2 ảnh rồi lưu.'],
     ['m04','#view','Bước 4 · Rà soát hỗ trợ','Mỗi tháng cần phân biệt Chưa rà soát và Không phát sinh hỗ trợ trong tháng. Nếu có phát sinh, lập kế hoạch cụ thể; không tạo trường hợp giả để đủ biểu mẫu.'],
     ['m05','#view .section-head','Bước 5 · Theo dõi khi cần','Chỉ mở phiếu cho học sinh cần theo dõi liên tục. Mã tự tạo. Liên kết cuộc gặp ở Mẫu 02; không cần mở phiếu cho mọi học sinh.'],
-    ['check','#view','Bước 6 · Kiểm tra và gửi','Cuối tháng, rà soát lỗi và điểm cần chú ý tại đây. Khi hoàn tất, gửi BGH xem xét. Chờ lưu thành công trước khi thao tác tiếp.']
+    ['check','#view','Bước 6 · Kiểm tra dữ liệu','Cuối tháng, rà soát lỗi và điểm cần chú ý tại đây. Dữ liệu đã lưu được tổng hợp tự động, không cần gửi BGH duyệt. Chờ lưu thành công trước khi thao tác tiếp.']
   ]};
   dialog.addEventListener('cancel',e=>{e.preventDefault();showGvcnTourEnd();});
   dialog.showModal();showGvcnTourStep();

@@ -129,7 +129,7 @@ test('priority automatic visits spread across the month with a seven-day gap and
 test('editing a November meeting to December moves it once, retains its ID/photo and removes only its old mirror',async()=>{
   const f=frontend();await f.login();
   f.run(`cls().students=[{id:'S1',name:'Student'}];mdata().meetings=[{id:'MOVE',studentId:'S1',actualDateTime:'2026-11-26T09:55',actual:'26/11/2026 09:55',evidenceImages:[{provider:'school',id:'a'.repeat(64),size:10,mimeType:'image/jpeg'}]}];syncActualMeetingSchedule(cls(),ui.month,mdata().meetings[0]);openModal('m02','MOVE');`);
-  f.ctx.input={studentId:'S1',actualDateTime:'2026-12-01T15:00',actualLocation:'Phòng 6A1'};
+  f.ctx.input={...completeMeeting,profileId:'',studentId:'S1',actualDateTime:'2026-12-01T15:00',actualLocation:'Phòng 6A1'};
   await f.run('submitForm({preventDefault(){},currentTarget:input})');
   assert.equal(f.run('ui.month'),'T12/2026');assert.equal(f.run('mdata().meetings.length'),1);
   assert.equal(f.run('mdata().meetings[0].id'),'MOVE');assert.equal(f.run('mdata().meetings[0].evidenceImages.length'),1);
@@ -138,12 +138,12 @@ test('editing a November meeting to December moves it once, retains its ID/photo
   assert.equal(f.run(`studentAppointments(cls(),'T12/2026','S1').length`),1);
 });
 
-test('teacher cannot move a meeting into a locked reporting month',async()=>{
+test('teacher can move a meeting into a previously submitted month',async()=>{
   const f=frontend();await f.login();
   f.run(`cls().students=[{id:'S1',name:'Student'}];auth.assignment={role:'gvcn',roles:['gvcn'],classId:ui.classId};mdata(cls(),'T12/2026').approval.state='submitted';openModal('m02')`);
   f.ctx.input={studentId:'S1',actualDateTime:'2026-12-01T15:00',actualLocation:'Phòng 6A1'};
   await f.run('submitForm({preventDefault(){},currentTarget:input})');
-  assert(f.alerts.some(x=>x.includes('đã khóa')));assert.equal(f.run(`mdata(cls(),'T12/2026').meetings.length`),0);
+  assert.equal(f.run(`mdata(cls(),'T12/2026').meetings.length`),1);
 });
 
 test('unplanned actual meetings sync once into M01 and retain linkage on edits',async()=>{
@@ -557,7 +557,7 @@ test('follow-up review persists on the current meeting without changing the prev
   const old=f.run('JSON.stringify(mdata().meetings[0])');
   f.run(`openModal('m02','',{studentId:'S1',actual:'2026-11-18'})`);
   assert(f.el('modalBody').innerHTML.includes('name="previousReview"'));
-  assert(f.el('modalBody').innerHTML.includes('Hoàn thành một phần mục tiêu'));
+  assert(f.el('modalBody').innerHTML.includes('Thực hiện một phần'));
   f.ctx.input={...completeMeeting,profileId:'',previousReview:'Hoàn thành một phần mục tiêu'};
   await f.run('submitForm({preventDefault(){},currentTarget:input})');await f.run('flushCloud()');
   assert.equal(f.run('JSON.stringify(mdata().meetings[0])'),old);
@@ -589,7 +589,7 @@ test('dashboard support filters and manual rescheduling retain appointment conte
   await f.run('submitForm({preventDefault(){},currentTarget:fields})');
   assert.equal(f.run(`studentAppointments(cls(),ui.month,'S1')[0].id`),'A1');
   assert.equal(f.run(`studentAppointments(cls(),ui.month,'S1')[0].note`),'Keep note');
-  f.run(`ui.dashboardFilter='unsubmitted'`);assert(f.run(`dashboardMatches({state:'draft'})`));assert(!f.run(`dashboardMatches({state:'submitted'})`));
+  f.run(`ui.dashboardFilter='unsubmitted'`);assert.equal(f.run(`dashboardMatches({classId:ui.classId,state:'submitted'})`),f.run(`!validations(cls(),ui.month).hasData||validations(cls(),ui.month).errors.length>0`));
   f.run(`ui.dashboardFilter='overdue'`);assert(f.run(`dashboardMatches({overdueAppointments:1})`));assert(!f.run(`dashboardMatches({overdueAppointments:0})`));
   f.run(`ui.dashboardFilter='coordination'`);assert(f.run(`dashboardMatches({coordination:1})`));
 });
@@ -1414,13 +1414,13 @@ test('unsubmitted drafts survive reload without entering reports and cannot cros
   assert(next.alerts.some(message=>message.includes('đã thay đổi')));
 });
 
-test('Admin GVCN view permits editing while ordinary GVCN still respects locked months',async()=>{
+test('Admin and assigned GVCN can edit previously submitted months',async()=>{
   const f=frontend();await f.login();
   f.run(`cls().students=[{id:'S1',name:'Student',code:''}];setRolePreview('gvcn','6A1');navTo('work');openWorkEntry('m02','S1')`);
   assert(f.run('ui.editing'));
   assert(!f.el('view').innerHTML.includes('openWorkEntry('));
   f.run(`setRolePreview('');auth.assignment={role:'gvcn',classId:'6A1'};mdata().approval.state='submitted';navTo('work');openWorkEntry('m02','S1')`);
-  assert.equal(f.run('ui.editing'),null);
+  assert(f.run("ui.editing"));
   assert(!f.el('view').innerHTML.includes('openWorkEntry('));
 });
 
@@ -1895,4 +1895,32 @@ test('index and directory entry use the index Entra redirect and preserve stored
     assert.equal(f.run('currentRedirectUri()'),'http://127.0.0.1:5500'+directory+'index.html');
   }
   assert.equal(memory.get('VA_GVCN_MICROSOFT_AUTH_CONFIG_V1'),config);
+});
+
+test('quick meeting review and contextual suggestions remain explicit and preserve typed text',async()=>{
+  const f=frontend();await f.login();f.run("openModal('m02')");
+  assert(f.el('modalBody').innerHTML.includes('data-previous-choice="3"'));
+  assert(f.el('modalBody').innerHTML.includes('id="previousMeetingSummary"'));
+  assert(f.el('modalBody').innerHTML.includes('id="concernContextSuggestions"'));
+  assert.deepEqual(Array.from(f.run("concernContextValues('Kết quả học tập')")),['Chưa hoàn thành bài tập','Chủ động hỏi bài','Cần củng cố kiến thức']);
+  assert.equal(f.run("concernContextValues('Không rõ chủ đề').length"),0);
+  f.ctx.Event=class {constructor(type,options){this.type=type;this.bubbles=options.bubbles;}};
+  const concern={value:'Kết quả học tập; GVCN tự ghi',dispatchEvent(){}},review={value:'GVCN tự nhận xét',dispatchEvent(){}};
+  f.el('entryForm').querySelector=selector=>selector==='[name="concern"]'?concern:selector==='[name="previousReview"]'?review:null;
+  f.el('entryForm').querySelectorAll=()=>[];
+  f.run('chooseConcernContext(0)');assert.equal(concern.value,'Kết quả học tập; GVCN tự ghi; Chưa hoàn thành bài tập');
+  f.run('chooseConcernContext(0)');assert.equal(concern.value,'Kết quả học tập; GVCN tự ghi');
+  f.run('choosePreviousReview(0)');assert.equal(review.value,'GVCN tự nhận xét; Đã thực hiện');
+  f.run('choosePreviousReview(1)');assert.equal(review.value,'GVCN tự nhận xét; Thực hiện một phần');
+  assert.equal(f.run("mdata().meetings.length"),0);
+});
+
+test('today shortcut opens exactly the planned student with date time and classroom prefilled',async()=>{
+  const f=frontend();await f.login();
+  f.run("cls().students=[{id:'S1',name:'Student'}];mdata().schedule.S1={appointments:[{id:'TODAY',date:'2026-11-20',session:'afternoon'}]};openTodayMeeting(ui.month,'S1','TODAY')");
+  assert.equal(f.run("ui.editing.seed.studentId"),'S1');
+  assert.equal(f.run("ui.editing.seed.appointmentId"),'TODAY');
+  assert.equal(f.run("ui.editing.seed.actualDateTime"),'2026-11-20T15:00');
+  assert.equal(f.run("ui.editing.seed.actualLocation"),'Phòng 6A1');
+  assert.equal(f.run("mdata().meetings.length"),0);
 });

@@ -16,6 +16,17 @@
 #editor .meeting-section-title{font-size:15px;margin:10px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--primary);}
 #editor .meeting-section-title:first-child{margin-top:0;}
 #editor .meeting-history{font-size:13px;margin:0;}
+#editor .meeting-previous-summary{padding:10px 12px;border-left:3px solid var(--primary);background:var(--primary-soft);border-radius:8px;}
+#editor .meeting-previous-summary p{margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere;}
+#editor .meeting-review-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;}
+#editor .meeting-review-choices button{min-width:0;min-height:44px;padding:7px;font-size:13px;white-space:normal;}
+#editor .meeting-context-suggestions:empty{display:none;}
+#editor .meeting-context-suggestions{margin-top:10px;}
+#editor .meeting-context-suggestions .meeting-suggestions{display:flex;flex-wrap:wrap;gap:6px;}
+@media(max-width:600px){
+ #editor .meeting-review-choices{grid-template-columns:repeat(2,minmax(0,1fr));}
+ #editor .meeting-context-suggestions button,.today-meeting-row .btn{min-height:44px;}
+}
 #editor .meeting-more-suggestions{margin-top:6px;}
 #editor .meeting-more-suggestions>summary{font-size:12px;cursor:pointer;color:var(--primary);padding:5px 0;}
 #editor .meeting-more-suggestions .meeting-suggestions{margin-top:5px;}

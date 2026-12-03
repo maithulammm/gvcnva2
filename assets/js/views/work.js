@@ -108,7 +108,8 @@ function renderTodayWork(c,canEdit,month) {
   const overdue=pending.filter(a=>scheduleSlot(a).date&&scheduleSlot(a).date<today);
   const entry=a=>{
     const done=m.meetings.some(r=>r.appointmentId===a.id),[start,end]=appointmentRange(a);
-    return `<div class="today-meeting-row"><div><b>${esc(studentName(c,a.studentId))}</b><small>${esc(displayDateText(a.date||scheduleSlot(a).date))} · ${start}–${end}</small></div>${done?'<span class="pill">✓ Đã ghi nhận</span>':canEdit?btn('Ghi nhận cuộc gặp',`openTodayMeeting('${month}','${a.studentId}','${a.id}')`,'small primary'):'<span class="pill">Chưa ghi nhận</span>'}</div>`;
+    const session=scheduleSlot(a).session,label=session==='morning'?'Sáng':session==='afternoon'?'Chiều':'Giờ khác';
+    return `<div class="today-meeting-row"><div><b>${esc(studentName(c,a.studentId))}</b><small>${esc(displayDateText(a.date||scheduleSlot(a).date))} · ${label} ${start}–${end}</small></div>${done?'<span class="pill">✓ Đã ghi nhận</span>':canEdit?btn('Ghi nhận cuộc gặp',`openTodayMeeting('${month}','${a.studentId}','${a.id}')`,'small primary'):'<span class="pill">Chưa ghi nhận</span>'}</div>`;
   };
   return `<section class="card today-work"><div class="section-head"><h2>Lịch gặp hôm nay</h2><span class="pill">${esc(today.split('-').reverse().join('/'))}</span></div>
     <div class="today-meeting-list">${appointments.map(entry).join('')||'<p class="help">Hôm nay chưa có lịch gặp.</p>'}</div>
@@ -124,7 +125,7 @@ function renderMonthlyWork() {
   const drafts=monthlyWorkDrafts(), flags=new Map(c.students.map(st=>[st.id,workStudentFlags(c,ui.month,st.id,workToday(),drafts)]));
   const action=(label,type,id)=>btn(label,`openWorkEntry('${type}','${id}')`,"small");
   return `<div class="section-head"><h2>Lớp ${esc(c.id)} · ${esc(ui.month)}</h2>
-    ${btn("Kiểm tra & gửi báo cáo", "navTo('check')", "primary")}</div>
+    ${btn("Kiểm tra dữ liệu", "navTo('check')", "primary")}</div>
     ${kpis([["Đã gặp",`${s.met}/${s.count}`],["Lượt gặp thực tế / dự kiến",`${s.meetings}/${s.plannedMeetings||0}`],["Kết nối PHHS",s.connections],["Kế hoạch hỗ trợ",s.supportPlans]])}
     ${renderTodayWork(c,canEdit)}
     ${!canEdit ? '<p class="readonly">Đang xem dữ liệu. Chỉ GVCN phụ trách hoặc Admin được ghi nhận khi tháng còn mở; chế độ xem thử chỉ cho phép xem.</p>' : ''}

@@ -102,11 +102,53 @@ function meetingProgressControls(value) {
  * Hiện ba cụm từ chính; phần còn lại thu gọn, nhưng tự mở nếu bản ghi đã có lựa chọn trong đó.
  */
 function meetingSuggestionControls(key,value) {
+  if(key==='previousReview')return previousReviewControls(value);
   const config=MEETING_SUGGESTIONS[key],selected=String(value).split(';').map(s=>s.trim());
   const button=(text,i)=>`<button type="button" class="schedule-choice" data-suggestion="${key}:${i}" aria-pressed="${selected.includes(text)}" onclick="toggleMeetingSuggestion('${key}',${i})">${esc(text)}</button>`;
-  return `<textarea name="${key}" ${config.required===false?'':'required'} placeholder="${esc(config.placeholder)}">${esc(value)}</textarea>
+  return `<textarea name="${key}" ${key==='concern'?'oninput="refreshConcernSuggestions()"':''} ${config.required===false?'':'required'} placeholder="${esc(config.placeholder)}">${esc(value)}</textarea>
     <div class="meeting-suggestions">${config.values.slice(0,3).map(button).join('')}</div>
-    <details class="meeting-more-suggestions" ${config.values.slice(3).some(text=>selected.includes(text))?'open':''}><summary>Thêm gợi ý</summary><div class="meeting-suggestions">${config.values.slice(3).map((text,i)=>button(text,i+3)).join('')}</div></details>`;
+    <details class="meeting-more-suggestions" ${config.values.slice(3).some(text=>selected.includes(text))?'open':''}><summary>Thêm gợi ý</summary><div class="meeting-suggestions">${config.values.slice(3).map((text,i)=>button(text,i+3)).join('')}</div></details>${key==='concern'?'<div id="concernContextSuggestions" class="meeting-context-suggestions" aria-live="polite"></div>':''}`;
+}
+
+const PREVIOUS_REVIEW_CHOICES=['Đã thực hiện','Thực hiện một phần','Chưa thực hiện','Chưa đủ căn cứ'];
+/** Chỉ điền nhận xét do giáo viên chọn; không suy diễn thành kết quả tiến bộ. */
+function previousReviewControls(value){
+  const parts=String(value||'').split(';').map(x=>x.trim());
+  return `<div class="meeting-review-choices" role="group" aria-label="Đánh giá mục tiêu lần trước">${PREVIOUS_REVIEW_CHOICES.map((text,i)=>`<button type="button" class="schedule-choice" data-previous-choice="${i}" aria-pressed="${parts.includes(text)}" onclick="choosePreviousReview(${i})">${text}</button>`).join('')}</div><textarea name="previousReview" placeholder="Bổ sung nhận xét nếu cần…">${esc(value||'')}</textarea>`;
+}
+function choosePreviousReview(index){
+  if(ui.editing?.type!=='m02'||!editorContextCurrent()||!editable())return;
+  const text=PREVIOUS_REVIEW_CHOICES[index];if(!text)return;
+  const form=$('entryForm'),input=form.querySelector('[name="previousReview"]');
+  const parts=input.value.split(';').map(x=>x.trim()).filter(Boolean),wasSelected=parts.includes(text);
+  input.value=[...parts.filter(x=>!PREVIOUS_REVIEW_CHOICES.includes(x)),...(!wasSelected?[text]:[])].join('; ');
+  for(const button of form.querySelectorAll('[data-previous-choice]'))button.setAttribute('aria-pressed',String(!wasSelected&&Number(button.dataset.previousChoice)===index));
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+const CONCERN_CONTEXT=[
+  {keys:['học tập','bài tập','kiến thức'],values:['Chưa hoàn thành bài tập','Chủ động hỏi bài','Cần củng cố kiến thức']},
+  {keys:['bạn bè'],values:['Khó hòa nhập với bạn','Có mâu thuẫn cần trao đổi','Mong muốn kết nối với bạn']},
+  {keys:['gia đình'],values:['Cần sự động viên từ gia đình','Mong muốn được lắng nghe','Cần thống nhất cách hỗ trợ']},
+  {keys:['nghề nghiệp'],values:['Chưa rõ định hướng','Muốn tìm hiểu ngành học','Cần xác định thế mạnh']},
+  {keys:['sức khỏe','cảm xúc'],values:['Lo lắng trước kỳ kiểm tra','Cần cân bằng nghỉ ngơi','Muốn chia sẻ cảm xúc']},
+];
+/** Gợi ý theo từ khóa hiện tại; chỉ ghi khi bấm, giữ nguyên nội dung tự gõ. */
+function concernContextValues(value){
+  const text=String(value||'').toLocaleLowerCase('vi');
+  return [...new Set(CONCERN_CONTEXT.filter(group=>group.keys.some(key=>text.includes(key))).flatMap(group=>group.values))].slice(0,6);
+}
+function refreshConcernSuggestions(){
+  if(ui.editing?.type!=='m02')return;
+  const panel=$('concernContextSuggestions'),input=$('entryForm').querySelector('[name="concern"]');if(!panel||!input)return;
+  const values=concernContextValues(input.value),parts=input.value.split(';').map(x=>x.trim());
+  panel.innerHTML=values.length?`<small>Gợi ý theo chủ đề · chọn nếu phù hợp</small><div class="meeting-suggestions">${values.map((text,i)=>`<button type="button" class="schedule-choice" aria-pressed="${parts.includes(text)}" onclick="chooseConcernContext(${i})">${esc(text)}</button>`).join('')}</div>`:'';
+}
+function chooseConcernContext(index){
+  if(ui.editing?.type!=='m02'||!editorContextCurrent()||!editable())return;
+  const input=$('entryForm').querySelector('[name="concern"]'),text=concernContextValues(input.value)[index];if(!text)return;
+  const parts=input.value.split(';').map(x=>x.trim()).filter(Boolean);
+  input.value=(parts.includes(text)?parts.filter(x=>x!==text):[...parts,text]).join('; ');
+  refreshConcernSuggestions();input.dispatchEvent(new Event('input',{bubbles:true}));
 }
 /**
  * Bật/tắt đúng một cụm từ, giữ phần giáo viên tự gõ; phát input để cơ chế giữ nháp nhận thay đổi.
@@ -121,6 +163,7 @@ function toggleMeetingSuggestion(key,index) {
     button.setAttribute('aria-pressed',input.value.split(';').map(s=>s.trim()).includes(config.values[i]));
   }
   input.dispatchEvent(new Event('input',{bubbles:true}));
+  if(key==='concern')refreshConcernSuggestions();
 }
 /**
  * Ghép ngày/giờ/địa điểm và mục tiêu thành cấu trúc lưu; giữ tương thích bản ghi cũ khi người dùng

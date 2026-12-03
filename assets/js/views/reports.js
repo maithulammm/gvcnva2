@@ -6,29 +6,20 @@
 function reportFixPage(key){return {K1:'m01',K2:'m02',K3:'m02',K4:'m03',K5:'m04',K6:'m05',K7:'m01',K9:'m03'}[key]||'check';}
 function renderReportTasks(c,m,v){
   const tasks=[...v.errors.map(x=>({...x,severity:'Cần sửa'})),...v.warnings.map(x=>({...x,severity:'Nên rà soát'}))];
-  if(!v.hasData)tasks.unshift({key:'K7',severity:'Chưa có dữ liệu',message:'Tháng này chưa có dữ liệu để gửi báo cáo. Mở Mẫu 01 để bắt đầu.'});
+  if(!v.hasData)tasks.unshift({key:'K7',severity:'Chưa có dữ liệu',message:'Tháng này chưa có dữ liệu để kiểm tra. Mở Mẫu 01 để bắt đầu.'});
   if(supportReviewState(m)==='pending')tasks.push({key:'K5',severity:'Chưa rà soát',message:'Mẫu 04 chưa xác nhận có hoặc không phát sinh hỗ trợ trong tháng.'});
   const waiting=cloud.pending.size||cloud.worker||cloud.error;
-  return `<section class="card report-tasks"><h2>Trước khi gửi báo cáo</h2><p class="help">${waiting?'Cần lưu thành công dữ liệu đang sửa trước khi gửi.':'Dữ liệu đang xem đã sẵn sàng để rà soát.'}</p>${tasks.map(x=>`<div class="report-task"><div><span class="pill">${esc(x.severity)}</span><p>${esc(x.message)}</p></div>${btn('Mở Mẫu '+reportFixPage(x.key).slice(1).padStart(2,'0'),`navTo('${reportFixPage(x.key)}')`,'small')}</div>`).join('')||'<p>Không có lỗi hoặc cảnh báo cần bổ sung.</p>'}${supportReviewState(m)==='none'?'<p class="help">Mẫu 04: Đã xác nhận không phát sinh hỗ trợ trong tháng.</p>':''}</section>`;
+  return `<section class="card report-tasks"><h2>Rà soát dữ liệu tháng</h2><p class="help">${waiting?'Cần lưu thành công dữ liệu đang sửa trước khi kiểm tra.':'Dữ liệu đang xem đã sẵn sàng để rà soát.'}</p>${tasks.map(x=>`<div class="report-task"><div><span class="pill">${esc(x.severity)}</span><p>${esc(x.message)}</p></div>${btn('Mở Mẫu '+reportFixPage(x.key).slice(1).padStart(2,'0'),`navTo('${reportFixPage(x.key)}')`,'small')}</div>`).join('')||'<p>Không có lỗi hoặc cảnh báo cần bổ sung.</p>'}${supportReviewState(m)==='none'?'<p class="help">Mẫu 04: Đã xác nhận không phát sinh hỗ trợ trong tháng.</p>':''}</section>`;
 }
 function renderCheck() {
   let scope = scopedClasses();
   if ((hasAppRole("bgh") || hasAppRole("lead")) && ui.page === "check") {
-    return `<div class="section-head"><h2>Danh sách chờ rà soát · ${ui.month}</h2><span class="pill">${scope.length} lớp</span></div><section class="card no-pad"><div class="table-wrap"><table><thead><tr><th>Lớp</th><th>GVCN</th><th>Trạng thái</th><th>Lỗi</th><th>Cảnh báo</th><th>Thao tác</th></tr></thead><tbody>${scope
+    return `<div class="section-head"><h2>Kiểm tra dữ liệu các lớp · ${ui.month}</h2><span class="pill">${scope.length} lớp</span></div><section class="card no-pad"><div class="table-wrap"><table><thead><tr><th>Lớp</th><th>GVCN</th><th>Trạng thái</th><th>Lỗi</th><th>Cảnh báo</th></tr></thead><tbody>${scope
       .map((id) => {
         let c = cls(id),
           m = mdata(c, ui.month),
           v = validations(c, ui.month);
-        const canReturn=hasAppRole("bgh")&&["submitted","reviewed"].includes(m.approval.state);
-        const action=canReturn?btn("Đã xem xét", `transition('${id}','approved')`,"small success"):"";
-        const canSubmit =
-          hasAppRole("gvcn") &&
-          viewAssignment()?.classId === id &&
-          ["draft", "returned"].includes(m.approval.state);
-        const submit = canSubmit
-          ? btn("Gửi rà soát", `transition('${id}','submitted')`, "small primary")
-          : "";
-        return `<tr><td><b>${id}</b></td><td>${esc(c.teacher || "—")}</td><td>${statusTag(stageName(m.approval.state))}</td><td>${v.errors.length}</td><td>${v.warnings.length}</td><td>${submit} ${action} ${canReturn ? btn("Trả lại", `transition('${id}','returned')`, "small danger") : "—"}</td></tr>`;
+        return `<tr><td><b>${id}</b></td><td>${esc(c.teacher || "—")}</td><td>${statusTag(reportDataStatus(v))}</td><td>${v.errors.length}</td><td>${v.warnings.length}</td></tr>`;
       })
       .join(
         "",
@@ -36,8 +27,7 @@ function renderCheck() {
   }
   let c = cls(),
     m = mdata(),
-    v = validations(c, ui.month),
-    state = m.approval?.state || "draft";
+    v = validations(c, ui.month);
   let names = {
     K1: "M01 khớp số HS đã gặp ở M02",
     K2: "M02 ngày giờ các cuộc gặp thực tế",
@@ -49,14 +39,14 @@ function renderCheck() {
     K9: "M03 thống kê các kết nối thực tế",
   };
   const applicable=Object.keys(names).filter(key=>['OK','LỖI','CHÚ Ý'].includes(v.codes[key]));
-  return `<div class="section-head"><h2>Chốt kiểm tra · lớp ${c.id}</h2>${statusTag(stageName(state))}</div>${renderReportTasks(c,m,v)}${kpis(
+  return `<div class="section-head"><h2>Kiểm tra dữ liệu · lớp ${c.id}</h2>${statusTag(reportDataStatus(v))}</div>${renderReportTasks(c,m,v)}${kpis(
     [
       [
         "Dữ liệu hợp lệ",
         applicable.length?applicable.filter(key=>v.codes[key]==='OK').length+'/'+applicable.length:'—',
         "Chỉ tính tiêu chí có dữ liệu để kiểm tra",
       ],
-      ["Lỗi cần sửa", v.errors.length, "Không được nộp khi còn lỗi"],
+      ["Lỗi cần sửa", v.errors.length, "Cần bổ sung thông tin"],
       ["Chú ý", v.warnings.length, "Khuyến nghị bổ sung"],
       [
         "Dữ liệu tháng",
@@ -73,7 +63,7 @@ function renderCheck() {
     )
     .join(
       "",
-    )}</div></div><section class="card"><h2>Cảnh báo và thiếu thông tin</h2><div class="stack marg-top">${[...v.errors, ...v.warnings].map((x) => `<div class="readonly"><b>${esc(x.key)}</b> · ${esc(x.message)}</div>`).join("") || '<div class="readonly">Không phát hiện lỗi trong phạm vi kiểm tra.</div>'}</div><div class="section-head"><h2>Quy trình xác nhận</h2></div><div class="timeline">${(m.approval?.history || []).map((x) => `<div class="tl"><b>${esc(stageName(x.state))}</b><div>${esc(x.actor)} · ${esc(displayDateText(x.at))}</div><small>${esc(x.note || "")}</small></div>`).join("") || '<p class="help">Chưa có lượt xác nhận.</p>'}</div><div class="marg-top">${hasAppRole("gvcn") && viewAssignment()?.classId === c.id && (state === "draft" || state === "returned") ? btn("Gửi BGH xem xét", `transition('${c.id}','submitted')`, "primary") : ""}</div><p class="help">Báo cáo đã gửi chỉ sửa được khi BGH trả lại.</p></section></div>`;
+    )}</div></div><section class="card"><h2>Cảnh báo và thiếu thông tin</h2><div class="stack marg-top">${[...v.errors, ...v.warnings].map((x) => `<div class="readonly"><b>${esc(x.key)}</b> · ${esc(x.message)}</div>`).join("") || '<div class="readonly">Không phát hiện lỗi trong phạm vi kiểm tra.</div>'}</div></section></div>`;
 }
 
 function renderExport() {

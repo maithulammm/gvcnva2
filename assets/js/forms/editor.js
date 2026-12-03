@@ -163,6 +163,7 @@ function openModal(type, id = "", seed = {}) {
       h+=`<h3 class="wide meeting-section-title" ${key==='previousReview'?'id="previousReviewHeading"':''}>${titles[key]}</h3>`;
       if(key==='previousReview'){
         const initial=meetingEditorValues(rec);
+        h+=`<div id="previousMeetingSummary" class="wide">${previousMeetingSummary(c,rec.studentId,ui.month,id,initial.actualDateTime)}</div>`;
         h+=`<details id="previousReviewReference" class="wide meeting-history"><summary>Tham khảo lần gặp trước</summary><div id="previousMeetingPanel">${previousMeetingPanel(c,rec.studentId,ui.month,id,initial.actualDateTime)}</div></details>`;
       }
     }
@@ -282,9 +283,6 @@ async function submitFormInternal(e) {
     catch(error) { appAlert(error.message);return; }
     const target=meetingReportMonth(record);
     if(!MONTHS.includes(target)){appAlert('Ngày gặp phải thuộc năm học đang quản lý.');return;}
-    if(!hasAppRole('admin')&&!['draft','returned'].includes(mdata(cls(),target,false).approval.state)){
-      appAlert('Báo cáo tháng '+target+' đã khóa. Hãy liên hệ BGH trước khi chuyển cuộc gặp.');return;
-    }
   }
   let releaseEvidenceLoading;
   if(['m02','m03'].includes(type)){

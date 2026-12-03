@@ -74,7 +74,7 @@ function getScope() {
   return classesForAssignment();
 }
 /**
- * Cho sửa khi đúng quyền và trạng thái tháng còn mở; các chế độ xem thử khác chỉ đọc. API kiểm tra
+ * Cho sửa khi đúng quyền kể cả tháng đã gửi theo quy trình cũ; các chế độ xem thử khác chỉ đọc. API kiểm tra
  * quyền độc lập.
  */
 function editable() {
@@ -84,8 +84,7 @@ function editable() {
   return (
     hasAppRole("admin") ||
     (hasAppRole("gvcn") &&
-      viewAssignment()?.classId === ui.classId &&
-      ["draft", "returned"].includes(mdata().approval.state || "draft"))
+      viewAssignment()?.classId === ui.classId)
   );
 }
 /**

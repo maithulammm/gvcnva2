@@ -330,7 +330,7 @@ function exportSchool() {
     "Hồ sơ M05 (lượt)",
     "Lỗi",
     "Chú ý",
-    "Trạng thái báo cáo",
+    "Tình trạng dữ liệu",
     "Rà soát M04",
   ];
   let rows = [head];
@@ -360,7 +360,7 @@ function exportSchool() {
         s.profileSessions,
         v.errors.length,
         v.warnings.length,
-        stageName(s.state),
+        reportDataStatus(v),
         supportReviewLabel(s.supportReview),
       ];
     };

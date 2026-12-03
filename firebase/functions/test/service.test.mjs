@@ -184,7 +184,7 @@ test('central evidence enforces real class assignment, closed reports and attach
   boot=await api.bootstrap(admin);c=boot.classes['8C3'];c.months[body.month].connections[0].evidenceImages=[{provider:'school',id:'f'.repeat(64)}];
   await assert.rejects(api.putClass(admin,'8C3',{classData:c,revision:boot.revisions['8C3']}),{status:403});
   await db.ref(ROOT).transaction(raw=>{raw.classes['8C3'].data.months['T11_2026'].approval.state='submitted';return raw;});
-  await assert.rejects(api.evidenceScope(teacher,'8C3',body.month,'S1'),{status:403});
+  await api.evidenceScope(teacher,'8C3',body.month,'S1');
   assert.equal((await api.evidenceItem(teacher,'8C3',meta.id)).itemId,'private-file','Read remains allowed in a locked month');
   await api.saveUserRoles(admin,{email:'lead@vietanhschool.edu.vn',name:'Lead',roles:['lead'],grades:['8'],active:true});
   const lead={email:'lead@vietanhschool.edu.vn',oid:'lead',name:'Lead'};await api.bootstrap(lead);
@@ -254,15 +254,15 @@ test('half-day calendar rejects invalid sessions and duplicate slots without wri
   assert.equal((await api.bootstrap(admin)).calendar.revision,0);
 });
 
-test('GVCN can submit a complete report with linked M05 and parent contact without evidence codes',async()=>{
+test('GVCN can save a complete report without submission',async()=>{
   const {api}=await fixture();let boot=await api.saveTeacher(admin,teacherInput),c=boot.classes['8C3'];
   c.students=[{id:'S1',name:'Student',code:'OLD-CODE'}];
   c.profiles=[{id:'P1',studentId:'S1',code:'P01',startMonth:'T11/2026',strength:'A',concern:'B',goal:'C'}];
   c.months['T11/2026']={...emptyMonth(),meetings:[{id:'R1',studentId:'S1',actual:'2026-11-18',concern:'A',participation:'B',progressEvidence:'Chưa đủ căn cứ',goal:'C',action:'D',cooperation:'Chưa cần',needsCoop:'Không',profileId:'P1',profileProgress:'E',profileNext:'F'}],connections:[{id:'C1',studentId:'S1',date:'2026-11-18',channel:'Tin nhắn',message:'Chủ động học tập',recipient:'Mẹ',reply:'Đã gửi'}]};
   await api.putClass(admin,'8C3',{revision:boot.revisions['8C3'],classData:c});
   boot=await api.bootstrap(teacher);
-  const result=await api.transition(teacher,'8C3',{month:'T11/2026',target:'submitted',revision:boot.revisions['8C3']});
-  assert.equal(result.classes['8C3'].months['T11/2026'].approval.state,'submitted');
+  const result=await api.putClass(teacher,'8C3',{classData:boot.classes['8C3'],revision:boot.revisions['8C3']});
+  assert.equal(result.data.months['T11/2026'].meetings.length,1);
 });
 
 test('API enforces weekdays and unique actual links while allowing more than three appointments',async()=>{
@@ -441,36 +441,12 @@ test('GVCN can also lead multiple grades while keeping edits limited to their ow
   await assert.rejects(api.putClass(leadIdentity,'12C2',{classData:peer,revision:boot.revisions['12C2']}),e=>e.status===403);
 });
 
-test('lead cannot review or return any class; BGH can act directly on submitted reports',async()=>{
-  const {api}=await fixture();
-  let boot=await api.saveTeacher(admin,{...teacherInput,roles:['gvcn','lead'],grades:['8']});
-  const other={email:'other@vietanhschool.edu.vn',oid:'other-oid',name:'Other teacher'};
-  boot=await api.saveTeacher(admin,{...teacherInput,id:undefined,name:other.name,email:other.email,classId:'8C2',roles:['gvcn'],grades:[]});
-  const revision8C3=boot.revisions['8C3'],revision8C2=boot.revisions['8C2'];
-  const populated=c=>{
-    c.students=[{id:'S1',name:'Student',code:''}];
-    c.months['T11/2026']={...emptyMonth(),schedule:{S1:{planTime:'01/11/2026'}},meetings:[
-      {id:'R1',studentId:'S1',actual:'01/11/2026',concern:'A',participation:'B',progressEvidence:'Có',
-        goal:'C',action:'D',cooperation:'Chưa cần',needsCoop:'Không',evidence:'EV1'}
-    ]};
-    return c;
-  };
-  let c=populated(boot.classes['8C3']);
-  const saved8C3=await api.putClass(admin,'8C3',{classData:c,revision:revision8C3});
-  c=populated(boot.classes['8C2']);
-  await api.putClass(admin,'8C2',{classData:c,revision:revision8C2});
-  await api.bootstrap(teacher);
-  await api.bootstrap(other);
-  let submitted=await api.transition(teacher,'8C3',{month:'T11/2026',target:'submitted',revision:saved8C3.revision});
-  await assert.rejects(api.transition(teacher,'8C3',{month:'T11/2026',target:'reviewed',revision:submitted.revisions['8C3']}),e=>e.status===403);
-  submitted=await api.transition(other,'8C2',{month:'T11/2026',target:'submitted',revision:submitted.revisions['8C2']});
-  await assert.rejects(api.transition(teacher,'8C2',{month:'T11/2026',target:'reviewed',revision:submitted.revisions['8C2']}),{status:403});
-  await assert.rejects(api.transition(teacher,'8C2',{month:'T11/2026',target:'returned',note:'No',revision:submitted.revisions['8C2']}),{status:403});
-  const bgh={email:'manager@vietanhschool.edu.vn',oid:'manager-oid',name:'Manager'};
-  await api.saveUserRoles(admin,{...bgh,roles:['bgh'],grades:[],active:true});
-  await api.bootstrap(bgh);
-  const approved=await api.transition(bgh,'8C2',{month:'T11/2026',target:'approved',revision:submitted.revisions['8C2']});
-  assert.equal(approved.classes['8C2'].months['T11/2026'].approval.state,'approved');
+test('retired submission endpoint rejects old clients without changing stored data',async()=>{
+  const {db,api}=await fixture();await api.saveTeacher(admin,teacherInput);
+  const before=structuredClone(db.state());
+  for(const target of ['submitted','reviewed','approved','returned'])
+    await assert.rejects(api.transition(teacher,'8C3',{month:'T11/2026',target}),{status:410});
+  assert.deepEqual(db.state(),before);
 });
 
 test('Admin can atomically import teacher assignments and management roles without replacing class data',async()=>{
@@ -554,7 +530,7 @@ test('stale class revisions cannot overwrite another user, other classes are ret
   const next=await api.bootstrap(admin);assert.equal(next.classes['6A1'].students[0].name,'First');assert.equal(Object.keys(next.classes).length,32);
 });
 
-test('month keys round trip and report state is enforced server-side',async()=>{
+test('previously submitted reports are editable and historical states remain immutable',async()=>{
   const {db,api}=await fixture();let boot=await api.saveTeacher(admin,teacherInput);
   let c=boot.classes['8C3'];c.students=[{id:'S1',name:'Học sinh A',code:''}];
   const m=emptyMonth();m.schedule.S1={planTime:'01/11/2026'};
@@ -566,10 +542,14 @@ test('month keys round trip and report state is enforced server-side',async()=>{
   const rev=boot.revisions['8C3'];
   c.months['T11/2026'].approval.state='approved';
   await assert.rejects(api.putClass(teacher,'8C3',{classData:c,revision:rev}),e=>e.status===403);
-  boot=await api.transition(teacher,'8C3',{month:'T11/2026',target:'submitted',revision:rev});
-  c=boot.classes['8C3'];c.months['T11/2026'].meetings[0].concern='Locked edit';
-  await assert.rejects(api.putClass(teacher,'8C3',{classData:c,revision:boot.revisions['8C3']}),e=>e.status===403);
-  await assert.rejects(api.transition(teacher,'8C3',{month:'T11/2026',target:'submitted',revision:boot.revisions['8C3']}),e=>e.status===403);
+  await db.ref(ROOT).transaction(raw=>{raw.classes['8C3'].data.months.T11_2026.approval={state:'submitted',history:[{state:'submitted',actor:'old',note:'Keep'}]};return raw;});
+  boot=await api.bootstrap(teacher);c=boot.classes['8C3'];
+  const history=structuredClone(c.months['T11/2026'].approval);
+  c.months['T11/2026'].meetings[0].concern='Editable after submission';
+  const saved=await api.putClass(teacher,'8C3',{classData:c,revision:boot.revisions['8C3']});
+  assert.equal(saved.data.months['T11/2026'].meetings[0].concern,'Editable after submission');
+  assert.deepEqual(saved.data.months['T11/2026'].approval,history);
+  await assert.rejects(api.transition(teacher,'8C3',{month:'T11/2026',target:'submitted'}),{status:410});
 });
 
 test('Admin can add edit and delete all five form types in approved reports across classes',async()=>{
@@ -611,11 +591,45 @@ test('BGH bootstrap returns aggregates and approval states without student detai
   assert(!JSON.stringify(boot).includes('PRIVATE'));assert(!JSON.stringify(boot).includes('SECRET-ID'));
 });
 
-test('M05 cannot be edited through a different open month when linked month is locked',async()=>{
+test('assigned GVCN can edit M05 linked to a previously submitted month',async()=>{
   const {api}=await fixture();let boot=await api.saveTeacher(admin,teacherInput),c=boot.classes['8C3'];
   c.students=[{id:'S1',name:'Student',code:''}];c.profiles=[{id:'P1',studentId:'S1',code:'P01',startMonth:'T11/2026',strength:'A',concern:'B',goal:'C'}];
   c.months['T11/2026']={...emptyMonth(),approval:{state:'submitted',history:[]}};
   await api.putClass(admin,'8C3',{classData:c,revision:boot.revisions['8C3']},true);
   boot=await api.bootstrap(teacher);c=boot.classes['8C3'];c.profiles[0].goal='Changed in December';
-  await assert.rejects(api.putClass(teacher,'8C3',{classData:c,revision:boot.revisions['8C3']}),e=>e.status===403);
+  const saved=await api.putClass(teacher,'8C3',{classData:c,revision:boot.revisions['8C3']});
+  assert.equal(saved.data.profiles[0].goal,'Changed in December');
+  assert.equal(saved.data.months['T11/2026'].approval.state,'submitted');
+});
+
+test('assigned teacher can change all five forms in all historical approval states; other roles remain read-only',async()=>{
+  for(const state of ['submitted','reviewed','approved','returned']){
+    const {api,db}=await fixture();await api.saveTeacher(admin,teacherInput);
+    const bgh={email:'manager@vietanhschool.edu.vn',oid:'manager',name:'Manager'};
+    await api.saveUserRoles(admin,{...bgh,roles:['bgh'],grades:[],active:true});await api.bootstrap(bgh);
+
+    let boot=await api.bootstrap(admin),c=boot.classes['8C3'];
+    c.students=[{id:'S1',name:'Student',code:''}];
+    c.months['T11/2026']=emptyMonth();
+    c.profiles=[];
+    await api.putClass(admin,'8C3',{classData:c,revision:boot.revisions['8C3']});
+    await db.ref(ROOT).transaction(raw=>{
+      raw.classes['8C3'].data.months.T11_2026.approval={state,history:[{state,actor:'old',note:'Retain'}]};
+      return raw;
+    });
+    boot=await api.bootstrap(teacher);c=boot.classes['8C3'];
+    c.months['T11/2026'].schedule.S1={planTime:'Tuần 3'};
+    c.months['T11/2026'].meetings=[{id:'R1',studentId:'S1'}];
+    c.months['T11/2026'].connections=[{id:'C1',studentId:'S1'}];
+    c.months['T11/2026'].plans=[{id:'P1',studentId:'S1'}];
+    c.profiles=[{id:'F1',studentId:'S1',code:'F1',startMonth:'T11/2026',goal:'Goal'}];
+    let saved=await api.putClass(teacher,'8C3',{classData:c,revision:boot.revisions['8C3']});
+    assert.equal(saved.data.months['T11/2026'].approval.history[0].note,'Retain');
+    await assert.rejects(api.putClass(bgh,'8C3',{classData:saved.data,revision:saved.revision}),{status:403});
+    await assert.rejects(api.putClass(teacher,'8C2',{classData:saved.data,revision:0}),{status:403});
+    c=structuredClone(saved.data);c.months['T11/2026'].schedule={};c.months['T11/2026'].meetings=[];c.months['T11/2026'].connections=[];c.months['T11/2026'].plans=[];c.profiles=[];
+    saved=await api.putClass(teacher,'8C3',{classData:c,revision:saved.revision});
+    assert.equal(saved.data.months['T11/2026'].approval.state,state);
+    assert.equal(saved.data.profiles.length,0);
+  }
 });

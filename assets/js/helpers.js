@@ -110,3 +110,8 @@ function kpis(arr) {
 function btn(label, call, variant = "") {
   return `<button type="button" class="btn ${variant}" onclick="${call}">${label}</button>`;
 }
+
+/** Trạng thái dựa trên dữ liệu hiện tại, không phụ thuộc quy trình duyệt cũ. */
+function reportDataStatus(v) {
+  return !v.hasData ? 'Chưa nhập' : v.errors.length ? 'Cần bổ sung' : v.warnings.length ? 'Cần rà soát' : 'Hợp lệ';
+}

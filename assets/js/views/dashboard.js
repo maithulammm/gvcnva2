@@ -50,7 +50,7 @@ function renderDashboard() {
     let unconn = c.students.filter(
       (st) => !m.connections.some((r) => r.studentId === st.id),
     );
-    h += `<div class="cols2"><section class="card"><div class="section-head" style="margin-top:0"><h2>Tiến độ lớp ${c.id}</h2>${statusTag(stageName(s.state))}</div><div class="stack"><div><div class="filterline" style="justify-content:space-between"><b>Gặp gỡ học sinh</b><span>${s.met}/${s.count}</span></div><div class="bar"><i style="width:${Math.min(s.rate, 100)}%"></i></div></div><div><div class="filterline" style="justify-content:space-between"><b>HS đã có kết nối PHHS · thống kê</b><span>${s.connectedStudents}/${s.count}</span></div><div class="bar"><i style="width:${s.count ? Math.min(100, (100 * s.connectedStudents) / s.count) : 0}%"></i></div></div></div></section><section class="card"><div class="section-head" style="margin-top:0"><h2>Cần theo dõi</h2><span class="pill">${v.errors.length} lỗi · ${v.warnings.length} chú ý</span></div><b>${ungap.length} học sinh chưa có lượt gặp trong tháng</b><div class="help">${esc(
+    h += `<div class="cols2"><section class="card"><div class="section-head" style="margin-top:0"><h2>Tiến độ lớp ${c.id}</h2>${statusTag(reportDataStatus(v))}</div><div class="stack"><div><div class="filterline" style="justify-content:space-between"><b>Gặp gỡ học sinh</b><span>${s.met}/${s.count}</span></div><div class="bar"><i style="width:${Math.min(s.rate, 100)}%"></i></div></div><div><div class="filterline" style="justify-content:space-between"><b>HS đã có kết nối PHHS · thống kê</b><span>${s.connectedStudents}/${s.count}</span></div><div class="bar"><i style="width:${s.count ? Math.min(100, (100 * s.connectedStudents) / s.count) : 0}%"></i></div></div></div></section><section class="card"><div class="section-head" style="margin-top:0"><h2>Cần theo dõi</h2><span class="pill">${v.errors.length} lỗi · ${v.warnings.length} chú ý</span></div><b>${ungap.length} học sinh chưa có lượt gặp trong tháng</b><div class="help">${esc(
       ungap
         .slice(0, 6)
         .map((x) => x.name)
@@ -65,11 +65,11 @@ function renderDashboard() {
     const todayMonth=`T${nowParts[1]}/${nowParts[0]}`;
     return renderTodayWork(c,!isRolePreview()||isAdminClassEditing(),todayMonth)+h;
   }
-  h += `<div class="section-head"><h2>Bảng theo dõi ${ui.grade === "all" ? "toàn trường" : "khối " + ui.grade}</h2><div class="actions">${btn("Xuất Excel tổng hợp", "exportSchool()", "primary")}<span class="pill">${reporting}/${scope.length} lớp đã có dữ liệu</span></div></div><section class="card no-pad"><div class="table-wrap"><table><thead><tr><th>Lớp</th><th>GVCN</th><th>Sĩ số</th><th>Đã gặp / sĩ số</th><th>Tỷ lệ</th><th>Lượt gặp<br><small>Thực tế / dự kiến</small></th><th>Kết nối PHHS</th><th>KH hỗ trợ</th><th>Kiểm tra</th><th>Trạng thái</th></tr></thead><tbody>${results
+  h += `<div class="section-head"><h2>Bảng theo dõi ${ui.grade === "all" ? "toàn trường" : "khối " + ui.grade}</h2><div class="actions">${btn("Xuất Excel tổng hợp", "exportSchool()", "primary")}<span class="pill">${reporting}/${scope.length} lớp đã có dữ liệu</span></div></div><section class="card no-pad"><div class="table-wrap"><table><thead><tr><th>Lớp</th><th>GVCN</th><th>Sĩ số</th><th>Đã gặp / sĩ số</th><th>Tỷ lệ</th><th>Lượt gặp<br><small>Thực tế / dự kiến</small></th><th>Kết nối PHHS</th><th>KH hỗ trợ</th><th>Kiểm tra</th></tr></thead><tbody>${results
     .filter(s=>dashboardMatches(s))
     .map((s) => {
       let v = validations(cls(s.classId), ui.month);
-      return `<tr><td><b>${s.classId}</b></td><td>${esc(s.teacher || "Chưa gán")}</td><td>${s.count || "—"}</td><td>${s.met}/${s.count}</td><td style="min-width:128px"><div class="bar"><i style="width:${Math.min(s.rate, 100)}%"></i></div><small>${percent(s.rate)}</small></td><td>${s.meetings}/${s.plannedMeetings||0}</td><td>${s.connections}</td><td>${s.supportPlans}<div class="hint">${esc(supportReviewLabel(s.supportReview))}</div></td><td>${v.hasData ? statusTag(v.errors.length ? "Còn lỗi" : v.warnings.length ? "CHÚ Ý" : "Hợp lệ") : "Chưa nhập"}</td><td>${statusTag(stageName(s.state))}</td></tr>`;
+      return `<tr><td><b>${s.classId}</b></td><td>${esc(s.teacher || "Chưa gán")}</td><td>${s.count || "—"}</td><td>${s.met}/${s.count}</td><td style="min-width:128px"><div class="bar"><i style="width:${Math.min(s.rate, 100)}%"></i></div><small>${percent(s.rate)}</small></td><td>${s.meetings}/${s.plannedMeetings||0}</td><td>${s.connections}</td><td>${s.supportPlans}<div class="hint">${esc(supportReviewLabel(s.supportReview))}</div></td><td>${v.hasData ? statusTag(v.errors.length ? "Còn lỗi" : v.warnings.length ? "CHÚ Ý" : "Hợp lệ") : "Chưa nhập"}</td></tr>`;
     })
     .join(
       "",
@@ -79,7 +79,7 @@ function renderDashboard() {
 
 function renderDashboardFilters(){
   const scope=scopedClasses().map(id=>summarize(cls(id),ui.month));
-  const filters=[['all','Tất cả'],['unsubmitted','Chưa gửi báo cáo'],['overdue','Có lịch quá hạn chưa ghi nhận'],['coordination','Có học sinh cần phối hợp'],['support-unreviewed','Chưa rà soát M04'],['support-missing-plan','Có phát sinh, chưa lập kế hoạch']];
+  const filters=[['all','Tất cả'],['unsubmitted','Cần bổ sung dữ liệu'],['overdue','Có lịch quá hạn chưa ghi nhận'],['coordination','Có học sinh cần phối hợp'],['support-unreviewed','Chưa rà soát M04'],['support-missing-plan','Có phát sinh, chưa lập kế hoạch']];
   return `<div class="actions" role="group" aria-label="Lọc lớp cần hỗ trợ">${filters.map(([key,label])=>{
     const count=key==='support-unreviewed'?scope.filter(s=>(s.supportReview||'pending')==='pending').length:key==='support-missing-plan'?scope.filter(s=>s.supportReview==='needed'&&!s.supportPlans).length:null;
     return `<button type="button" class="btn ${(!ui.dashboardFilter&&key==='all'||ui.dashboardFilter===key)?'primary':''}" aria-pressed="${(ui.dashboardFilter||'all')===key}" onclick="ui.dashboardFilter='${key}';render()">${label}${count!==null?` (${count})`:''}</button>`;
@@ -88,7 +88,7 @@ function renderDashboardFilters(){
 function dashboardMatches(s){
   if(ui.dashboardFilter==='support-unreviewed')return (s.supportReview||'pending')==='pending';
   if(ui.dashboardFilter==='support-missing-plan')return s.supportReview==='needed'&&!s.supportPlans;
-  if(ui.dashboardFilter==='unsubmitted')return ['draft','returned'].includes(s.state);
+  if(ui.dashboardFilter==='unsubmitted'){ const v=validations(cls(s.classId),ui.month);return !v.hasData||v.errors.length>0; };
   if(ui.dashboardFilter==='coordination')return (s.coordination||0)>0;
   if(ui.dashboardFilter==='overdue')return (s.overdueAppointments||0)>0;
   return true;

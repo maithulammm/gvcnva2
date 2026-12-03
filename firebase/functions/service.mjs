@@ -83,7 +83,6 @@ export function createService(db,{adminEmail='lammt@vietanhschool.edu.vn',clock=
       requireValue(MONTHS.includes(month),'Tháng không hợp lệ.');
       const c=entry(s,id).data;
       if(studentId)requireValue(c.students.some(st=>st.id===studentId),'Học sinh không thuộc lớp này.');
-      if(write)requireValue(hasRole(u,'admin')||['draft','returned'].includes(c.months[month]?.approval.state||'draft'),'Báo cáo đã khóa.',403);
     }
   }
   /**
@@ -649,7 +648,7 @@ export function createService(db,{adminEmail='lammt@vietanhschool.edu.vn',clock=
           let moved=false;
           if(!priorRecord&&recordType==='meetings'){
             // Chỉ mang ảnh theo cùng bản ghi, cùng học sinh, đã bị bỏ khỏi tháng nguồn.
-            // Việc đổi cả hai tháng vẫn chịu CAS và kiểm tra báo cáo đã khóa bên dưới.
+            // Việc đổi cả hai tháng vẫn chịu CAS và kiểm tra quyền theo lớp bên dưới.
             const sources=Object.entries(old.data.months).filter(([key,value])=>key!==month&&value.meetings.some(r=>r.id===row.id&&r.studentId===row.studentId)&&!c.months[key]?.meetings.some(r=>r.id===row.id));
             if(sources.length===1){priorRecord=sources[0][1].meetings.find(r=>r.id===row.id&&r.studentId===row.studentId);moved=true;}
           }
@@ -854,24 +853,9 @@ export function createService(db,{adminEmail='lammt@vietanhschool.edu.vn',clock=
       });
       return publicBootstrap(s,identity);
     },
-    // GVCN gửi trực tiếp BGH; khối trưởng không có bước duyệt hay quyền can thiệp nội dung.
+    // Chặn ứng dụng cũ gửi/duyệt; giữ nguyên lịch sử đã lưu.
     async transition(identity,id,body) {
-      const s=await mutate(identity,`transition:${id}:${body.target}`,(school,u)=>{
-        checkScope(u,id); requireValue(MONTHS.includes(body.month),'Tháng báo cáo không hợp lệ.');
-        const old=entry(school,id),c=old.data;
-        requireValue(body.revision===old.revision,'Báo cáo đã thay đổi. Tải lại trước khi xác nhận.',409);
-        const m=c.months[body.month]||emptyMonth(),prev=m.approval.state,target=body.target;
-        const allowed=(hasRole(u,'gvcn')&&target==='submitted'&&id===u.classId&&['draft','returned'].includes(prev)) ||
-          (hasRole(u,'bgh')&&['submitted','reviewed'].includes(prev)&&['approved','returned'].includes(target));
-        requireValue(allowed,'Không có quyền chuyển trạng thái báo cáo này.',403);
-        if(target==='submitted') { const v=validateReport(c,body.month); requireValue(v.hasData&&!v.errors.length,'Báo cáo trống hoặc còn lỗi bắt buộc.',409); }
-        const note=String(body.note||'').trim().slice(0,2000);
-        if(target==='returned') requireValue(note,'Cần nhập lý do trả bổ sung.');
-        const dt=clock(),event={state:target,actor:identity.email,note,at:dt.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),date:dt.toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),timestamp:dt.toISOString()};
-        m.approval={state:target,history:[...m.approval.history,event]}; c.months[body.month]=m; c.audit.push({month:body.month,...event});
-        put(school,id,c,old.revision,identity);
-      });
-      return publicBootstrap(s,identity);
+      requireValue(false,'Đã bỏ quy trình BGH duyệt. GVCN có thể tiếp tục sửa dữ liệu lớp mình.',410);
     }
   };
 }
