@@ -1,5 +1,13 @@
 # Quản lý GVCN Việt Anh · 2026–2027
 
+## Ghi chú giao diện theo mùa — tháng 12/2026
+
+Theo yêu cầu ngày 03/12/2026, trang trí Giáng sinh chỉ dùng đến hết **31/12/2026**.
+Sau đó người dùng sẽ yêu cầu trở lại giao diện cũ; hiện không tự động gỡ chủ đề.
+Để khôi phục: gỡ hai dòng nạp `sidebar-christmas.css` và `sidebar-christmas.js` trong
+`index.html` (hoặc đặt `ENABLED=false` trong JavaScript). Không sửa màu nhận diện,
+bố cục, dữ liệu hay chức năng khi gỡ trang trí.
+
 **Triển khai hiện tại: Cloudflare Workers** tại
 `https://gvcnva2.lammt.workers.dev/index.html`. Xem [thiết lập Cloudflare](cloudflare/README.md)
 để cấu hình build GitHub, Secret Firebase và Redirect URI Microsoft.

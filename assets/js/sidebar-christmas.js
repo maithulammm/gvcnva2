@@ -1,6 +1,8 @@
 "use strict";
 
-/* Trang trí độc lập: không đọc appData, không gọi API, không thay đổi kích thước menu.
+/* Theo yêu cầu ngày 03/12/2026: chỉ dùng giao diện Giáng sinh hết tháng 12/2026.
+ * Sau mùa lễ, người dùng sẽ yêu cầu khôi phục giao diện cũ; không tự đổi logic nghiệp vụ.
+ * Trang trí độc lập: không đọc appData, không gọi API, không thay đổi kích thước menu.
  * Đổi ENABLED thành false để tắt mùa lễ, hoặc gỡ CSS/JS tương ứng trong index.html.
  * Có thể tắt/bật ngay bằng GvcnChristmas.setEnabled(false/true). */
 (() => {
