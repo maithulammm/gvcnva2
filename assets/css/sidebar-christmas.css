@@ -1,0 +1,37 @@
+/* Minimal Christmas. Gỡ cùng sidebar-christmas.js và hai dòng nạp trong index.html.
+   Mọi lớp nằm tuyệt đối trong menu, không chiếm diện tích hay nhận thao tác. */
+.xmas-decoration{--xmas-snow:#f5fbff;--xmas-shadow:#c4e4ed;--xmas-gold:#ffda83;position:absolute;inset:0;overflow:hidden;border-radius:inherit;z-index:2;pointer-events:none!important;user-select:none;contain:paint;}
+.xmas-decoration *{pointer-events:none!important;}
+.xmas-snow-edge{position:absolute;inset:0 0 auto;width:100%;height:17px;fill:var(--xmas-snow);opacity:.88;filter:drop-shadow(0 1px 1px #b5d9e335);}
+.xmas-snowfall{position:absolute;inset:0;overflow:hidden;}
+.xmas-snowflake{position:absolute;top:-8px;left:var(--xmas-left);width:var(--xmas-size);height:var(--xmas-size);border-radius:50%;background:var(--xmas-snow);opacity:0;animation:xmas-fall var(--xmas-duration) linear var(--xmas-delay) infinite;}
+@keyframes xmas-fall{
+  0%{transform:translate3d(0,-6px,0);opacity:0;}
+  12%{opacity:.48;}
+  28%{transform:translate3d(var(--xmas-drift),calc(var(--xmas-distance)*.28),0);}
+  53%{transform:translate3d(calc(var(--xmas-drift)*-.55),calc(var(--xmas-distance)*.53),0);opacity:.42;}
+  78%{transform:translate3d(calc(var(--xmas-drift)*.7),calc(var(--xmas-distance)*.78),0);opacity:.35;}
+  100%{transform:translate3d(0,var(--xmas-distance),0);opacity:0;}
+}
+.xmas-ground{position:absolute;left:8%;right:8%;bottom:-4px;height:17px;opacity:.35;background:radial-gradient(ellipse at 28% 100%,var(--xmas-snow) 0 48%,transparent 51%),radial-gradient(ellipse at 72% 100%,var(--xmas-snow) 0 45%,transparent 49%);transform-origin:bottom center;animation:xmas-melt 24s ease-in-out infinite;}
+@keyframes xmas-melt{0%,100%{transform:scaleY(.3) scaleX(.85);opacity:.12;}55%{transform:scaleY(.8) scaleX(1);opacity:.38;}}
+.xmas-tree{position:absolute;left:50%;bottom:var(--xmas-tree-bottom,80px);height:var(--xmas-tree-height,135px);width:auto;max-width:calc(100% - 16px);transform:translateX(-50%);overflow:visible;}
+.xmas-tree[hidden]{display:none;}
+.xmas-tree-snow{fill:var(--xmas-snow);opacity:.88;}
+.xmas-tree-star{fill:var(--xmas-gold);transform-origin:70px 12px;animation:xmas-star 5s ease-in-out infinite;}
+@keyframes xmas-star{0%,100%{opacity:.75;filter:drop-shadow(0 0 2px #ffd27545);}50%{opacity:1;filter:drop-shadow(0 0 5px #ffd27580);}}
+.xmas-tree-light{fill:var(--xmas-gold);animation:xmas-light 6s ease-in-out infinite;}
+.xmas-tree-light:nth-of-type(even){animation-delay:-3s;}
+@keyframes xmas-light{0%,100%{opacity:.48;filter:drop-shadow(0 0 1px #ffcf6840);}50%{opacity:.95;filter:drop-shadow(0 0 3px #ffcf6870);}}
+.xmas-decoration[data-paused="true"] *{animation-play-state:paused!important;}
+[data-bs-theme="dark"] .xmas-decoration{--xmas-snow:#e6f5ff;--xmas-shadow:#a6cee0;--xmas-gold:#ffe0a0;}
+[data-bs-theme="dark"] .xmas-tree-star{filter:drop-shadow(0 0 4px #ffd27570);}
+@media(max-width:1250px){.sidebar .xmas-snowflake:nth-child(n+11){display:none;}}
+@media(max-width:900px){.mobile-nav .xmas-snowflake:nth-child(n+9){display:none;}.mobile-nav .xmas-ground{opacity:.22;}}
+@media(prefers-reduced-motion:reduce){
+ .xmas-decoration *{animation:none!important;}
+ .xmas-snowfall{display:none;}
+ .xmas-tree-star,.xmas-tree-light{opacity:.85;filter:none;}
+ .xmas-ground{opacity:.2;transform:scaleY(.45);}
+}
+@media print{.xmas-decoration{display:none!important;}}
